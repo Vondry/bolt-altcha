@@ -6,6 +6,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-11
+
+Updates the vendored ALTCHA widget to 3.8.0. After updating, run `bin/console extensions:configure`
+(Composer runs it unless scripts are disabled) to publish the new widget files.
+
+### Changed
+
+- ALTCHA widget 3.8.0 (was 3.7.0). The checkbox keeps keyboard focus after a mouse click in every
+  browser, Safari included, so Enter submits the form straight away; in Safari the `switch` type
+  now shows its focus outline after a click, like Chrome and Firefox. A new CSS variable,
+  `--altcha-checkbox-native-accent-color`, themes the native checkbox. Its workers and license
+  are unchanged. `WidgetRenderer::ASSETS_VERSION` is `3.8.0-1`: run
+  `bin/console extensions:configure` after the update, the login check stands down until the
+  new widget files are published.
+
+### Development
+
+- Dependencies updated. The runtime requirements are unchanged; for development, PHPStan 2.4.0,
+  phpstan-deprecation-rules 2.0.7, phpstan-phpunit 2.1.11, phpstan-strict-rules 2.1.3,
+  Rector 2.9.4, ECS 13.3.25 and extension-installer 1.4.4.
+- Composer 2.11 no longer installs bolt/core 6.1.10 for development: the api-platform/core
+  versions it allows have security advisories, and the fix (4.4.11) needs Symfony 7.4.
+  `config.policy` lets the development install use them until bolt/core allows the fix;
+  `composer audit` still reports them. Sites that install the extension are not affected.
+
 ## [1.0.7] - 2026-11-26
 
 ### Fixed
@@ -210,7 +235,8 @@ configuration and its runtime requirements are unchanged.
   widget's texts are translated by Symfony and handed to the widget, so a project can reword
   them in its own translations/bolt_altcha.<locale>.yaml.
 
-[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.0.7...HEAD
+[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.0.8...HEAD
+[1.0.8]: https://github.com/Vondry/bolt-altcha/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/Vondry/bolt-altcha/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/Vondry/bolt-altcha/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/Vondry/bolt-altcha/compare/v1.0.4...v1.0.5
