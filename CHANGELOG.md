@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-20
+
 ### Development
 
 - Removed the `config.policy` exception for api-platform/core: the security fixes are now also in
@@ -268,7 +270,8 @@ configuration and its runtime requirements are unchanged.
   widget's texts are translated by Symfony and handed to the widget, so a project can reword
   them in its own translations/bolt_altcha.<locale>.yaml.
 
-[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.0.9...HEAD
+[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.0.10...HEAD
+[1.0.10]: https://github.com/Vondry/bolt-altcha/compare/v1.0.9...v1.0.10
 [1.0.9]: https://github.com/Vondry/bolt-altcha/compare/v1.0.8...v1.0.9
 [1.0.8]: https://github.com/Vondry/bolt-altcha/compare/v1.0.7...v1.0.8
 [1.0.7]: https://github.com/Vondry/bolt-altcha/compare/v1.0.6...v1.0.7
