@@ -25,6 +25,7 @@ use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\FlockStore;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Yaml\Yaml;
 use Symfony\Contracts\Service\ResetInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -185,7 +186,7 @@ final class ConfigServicesTest extends TestCase
         $container->setParameter('bolt.public_folder', 'public');
 
         // Services of FrameworkBundle, TwigBundle and Bolt.
-        foreach ([Config::class, RequestStack::class, UrlGeneratorInterface::class, TranslatorInterface::class, LoggerInterface::class, ClockInterface::class, 'cache.app'] as $service) {
+        foreach ([Config::class, RequestStack::class, UrlGeneratorInterface::class, RouterInterface::class, TranslatorInterface::class, LoggerInterface::class, ClockInterface::class, 'cache.app'] as $service) {
             $container->register($service)
                 ->setSynthetic(true);
         }

@@ -19,11 +19,15 @@
 'Verifying...': 'Doğrulama yapılıyor...'
 'Verifying... please wait.': 'Doğrulama yapılıyor... lütfen bekleyin.'
 
+# Without JavaScript (Tomvondracek\Altcha\Widget\WidgetRenderer)
+'This form can’t be sent without JavaScript.': 'Bu form JavaScript olmadan gönderilemez.'
+
 # Form field error (Tomvondracek\Altcha\Form\AltchaType)
 'The check that you are not a robot failed. Please submit the form again.': 'Robot olmadığınız doğrulanamadı. Lütfen formu yeniden gönderin.'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\AssetsNoticeWidget)
-'The ALTCHA widget files are missing or outdated: the login check is switched off and protected forms may not work.': 'ALTCHA dosyaları eksik veya güncel değil: girişteki denetim kapalı ve korumalı formlar çalışmayabilir.'
+'The ALTCHA widget files are missing: the login and the protected forms are not checked.': 'ALTCHA dosyaları eksik: giriş ve korunan formlar denetlenmiyor.'
+'The ALTCHA widget files are outdated: the checks still run, but protected forms may not work.': 'ALTCHA dosyaları eski: denetimler sürüyor, ancak korunan formlar çalışmayabilir.'
 'Run on the server:': 'Sunucuda çalıştırın:'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\ServicesNoticeWidget)

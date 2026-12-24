@@ -19,11 +19,15 @@
 'Verifying...': '正在验证...'
 'Verifying... please wait.': '正在验证... 请稍等。'
 
+# Without JavaScript (Tomvondracek\Altcha\Widget\WidgetRenderer)
+'This form can’t be sent without JavaScript.': '未启用 JavaScript 时无法提交此表单。'
+
 # Form field error (Tomvondracek\Altcha\Form\AltchaType)
 'The check that you are not a robot failed. Please submit the form again.': '人机验证失败。请重新提交表单。'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\AssetsNoticeWidget)
-'The ALTCHA widget files are missing or outdated: the login check is switched off and protected forms may not work.': 'ALTCHA 的文件缺失或已过期：登录检查已关闭，受保护的表单可能无法使用。'
+'The ALTCHA widget files are missing: the login and the protected forms are not checked.': '缺少 ALTCHA 文件：登录和受保护的表单未经检查。'
+'The ALTCHA widget files are outdated: the checks still run, but protected forms may not work.': 'ALTCHA 文件已过期：检查仍在进行，但受保护的表单可能无法使用。'
 'Run on the server:': '在服务器上运行：'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\ServicesNoticeWidget)

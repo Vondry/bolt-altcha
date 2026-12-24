@@ -10,6 +10,7 @@ use Bolt\Widget\Injector\AdditionalTarget;
 use Bolt\Widget\WidgetInterface;
 use Bolt\Widgets;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Yaml\Yaml;
@@ -200,5 +201,25 @@ final class ExtensionTest extends TestCase
         ]);
 
         return $extension;
+    }
+
+    /**
+     * With outdated files the checks go on, so the notice must not say that they are off.
+     */
+    public function testNoticeSaysWhetherTheChecksAreOff(): void
+    {
+        $twig = new Environment(new FilesystemLoader(dirname(__DIR__) . '/templates'));
+        $twig->addExtension(new TranslationExtension(self::translator()));
+
+        $missing = $twig->render('assets_notice.html.twig', [
+            'published' => false,
+        ]);
+        $outdated = $twig->render('assets_notice.html.twig', [
+            'published' => true,
+        ]);
+
+        self::assertStringContainsString('missing: the login and the protected forms are not checked', $missing);
+        self::assertStringContainsString('outdated: the checks still run', $outdated);
+        self::assertStringNotContainsString('not checked', $outdated);
     }
 }

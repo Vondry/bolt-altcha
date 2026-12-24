@@ -7,17 +7,26 @@ namespace Tomvondracek\Altcha\Tests\Controller;
 use AltchaOrg\Altcha\Altcha;
 use AltchaOrg\Altcha\Challenge;
 use AltchaOrg\Altcha\SolveChallengeOptions;
+use FilesystemIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\AbstractLogger;
+use Psr\Log\NullLogger;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use ReflectionMethod;
 use RuntimeException;
+use SplFileInfo;
 use Stringable;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
 use Symfony\Component\Routing\Attribute\Route;
 use Tomvondracek\Altcha\Challenge\Algorithms;
 use Tomvondracek\Altcha\Config\Profile;
@@ -248,5 +257,72 @@ final class ChallengeControllerTest extends TestCase
         return Request::create('/altcha/challenge/default', server: [
             'REMOTE_ADDR' => $ip,
         ]);
+    }
+
+    /**
+     * An IP address is personal data, and an expired file can stay on disk for a while.
+     */
+    public function testTheStoreDoesNotContainTheAddress(): void
+    {
+        $dir = $this->tempDir();
+        $services = $this->services();
+        $controller = new ChallengeController($services->protection, $services->factory, new FilesystemAdapter('', 0, $dir), new NullLogger(), null, $services->keys);
+        $controller('default', $this->request('203.0.113.77'));
+
+        $files = 0;
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+            self::assertStringNotContainsString('203.0.113.77', (string) file_get_contents($file->getPathname()));
+            ++$files;
+        }
+        self::assertGreaterThan(0, $files);
+    }
+
+    /**
+     * Parallel requests of a client would overwrite each other's counts otherwise.
+     */
+    public function testChallengesAreCountedUnderALock(): void
+    {
+        $locks = new LockFactory(new FlockStore($this->tempDir()));
+        $pool = new class($locks) extends ArrayAdapter {
+            public ?bool $wasLocked = null;
+
+            public function __construct(
+                private readonly LockFactory $locks,
+            ) {
+                parent::__construct();
+            }
+
+            public function getItem(mixed $key): CacheItem
+            {
+                // Another request can't get any of the locks this client may use.
+                $free = 0;
+                for ($i = 0; $i < 256; ++$i) {
+                    $lock = $this->locks->createLock(sprintf('bolt_altcha.rate_limit.lock.%02x', $i));
+                    $free += $lock->acquire() ? 1 : 0;
+                    $lock->release();
+                }
+                $this->wasLocked = $free === 255;
+
+                return parent::getItem($key);
+            }
+        };
+        $services = $this->services();
+
+        (new ChallengeController($services->protection, $services->factory, $pool, new NullLogger(), null, $services->keys, $locks))('default', $this->request());
+
+        self::assertTrue($pool->wasLocked);
+    }
+
+    public function testABrokenLockStoreStillHandsOutChallenges(): void
+    {
+        $services = $this->services(self::NARROW);
+        $logger = self::levelLogger();
+        $broken = static fn (): never => throw new RuntimeException('no directory');
+
+        $response = (new ChallengeController($services->protection, $services->factory, new ArrayAdapter(), $logger, null, $services->keys, $broken))('default', $this->request());
+
+        self::assertCounterBetween(10, 12, $response);
+        self::assertSame(['error'], $logger->levels);
     }
 }

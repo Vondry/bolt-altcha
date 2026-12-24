@@ -95,7 +95,7 @@ trait AltchaTestTrait
     /**
      * @param array<array-key, mixed> $raw
      */
-    private function services(array $raw = [], ?MockClock $clock = null, string $appSecret = self::APP_SECRET): AltchaServices
+    private function services(array $raw = [], ?MockClock $clock = null, string $appSecret = self::APP_SECRET, bool $published = true): AltchaServices
     {
         $clock ??= new MockClock();
         $loader = $this->configLoader($raw);
@@ -103,7 +103,7 @@ trait AltchaTestTrait
         $factory = new ChallengeFactory($keys, $clock);
         $replayStore = new ReplayStore(new ArrayAdapter(), $clock);
 
-        return new AltchaServices($loader, $keys, $factory, $replayStore, new Verifier($loader, $factory, $replayStore), $clock, new Protection($loader, $keys));
+        return new AltchaServices($loader, $keys, $factory, $replayStore, new Verifier($loader, $factory, $replayStore), $clock, new Protection($loader, $keys, new NullLogger(), $this->assets($published)));
     }
 
     /**

@@ -11,9 +11,9 @@ use Tomvondracek\Altcha\Widget\WidgetRenderer;
  * Whether the widget is published in public/assets/altcha/, and in the version this code expects.
  * `extensions:configure` (Extension::install()) publishes it and writes VERSION_FILE.
  *
- * A deploy that skipped `extensions:configure` leaves the widget missing or outdated: the login
- * check then stands down instead of locking everybody out (LoginAltchaSubscriber), and the
- * dashboard shows a notice (AssetsNoticeWidget).
+ * A deploy that skipped `extensions:configure` leaves the widget missing or outdated, and the
+ * dashboard shows a notice (AssetsNoticeWidget). While it is missing, all checks stand down instead
+ * of locking everybody out (Protection). With an outdated one they go on.
  */
 final readonly class AssetsStatus
 {

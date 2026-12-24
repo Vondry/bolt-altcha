@@ -20,4 +20,22 @@ final class AssetsNoticeWidget extends BaseWidget implements TwigAwareInterface
     protected $zone = RequestZone::BACKEND;
     protected $priority = 50;
     protected $template = '@bolt-altcha/assets_notice.html.twig';
+
+    /**
+     * @param bool $published whether there are widget files, although outdated ones
+     */
+    public function __construct(
+        private readonly bool $published = false,
+    ) {
+    }
+
+    /**
+     * @param array<array-key, mixed> $params
+     */
+    protected function run(array $params = []): ?string
+    {
+        return parent::run($params + [
+            'published' => $this->published,
+        ]);
+    }
 }

@@ -19,11 +19,15 @@
 'Verifying...': 'Перевіряється...'
 'Verifying... please wait.': 'Перевірка... будь ласка, зачекайте.'
 
+# Without JavaScript (Tomvondracek\Altcha\Widget\WidgetRenderer)
+'This form can’t be sent without JavaScript.': 'Цю форму не можна надіслати без JavaScript.'
+
 # Form field error (Tomvondracek\Altcha\Form\AltchaType)
 'The check that you are not a robot failed. Please submit the form again.': 'Перевірку, що ви не робот, не пройдено. Надішліть форму ще раз.'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\AssetsNoticeWidget)
-'The ALTCHA widget files are missing or outdated: the login check is switched off and protected forms may not work.': 'Файли ALTCHA відсутні або застарілі: перевірку під час входу вимкнено, захищені форми можуть не працювати.'
+'The ALTCHA widget files are missing: the login and the protected forms are not checked.': 'Файли ALTCHA відсутні: вхід і захищені форми не перевіряються.'
+'The ALTCHA widget files are outdated: the checks still run, but protected forms may not work.': 'Файли ALTCHA застаріли: перевірки тривають, але захищені форми можуть не працювати.'
 'Run on the server:': 'Виконайте на сервері:'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\ServicesNoticeWidget)

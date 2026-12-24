@@ -21,6 +21,9 @@ use Tomvondracek\Altcha\Verification\Verifier;
  *     redirect, see backUrl()), else to the homepage, with the flash message FLASH_MESSAGE (a
  *     message id, type `error`).
  *
+ * A failed request with a JSON body is always answered with 403: a script sent it, which has no use
+ * for a redirect.
+ *
  * Only submissions are checked: requests whose real HTTP method or overridden method
  * (X-HTTP-Method-Override, `_method`) is unsafe. A POST that claims to be a GET is still checked.
  *
@@ -77,7 +80,7 @@ final readonly class RequestGuard
             return null;
         }
 
-        if ($config->onRouteFailure === AltchaConfig::ON_FAILURE_REJECT) {
+        if ($config->onRouteFailure === AltchaConfig::ON_FAILURE_REJECT || $request->getContentTypeFormat() === 'json') {
             return new Response('', Response::HTTP_FORBIDDEN);
         }
 

@@ -19,11 +19,15 @@
 'Verifying...': 'Bezig met verifiëren...'
 'Verifying... please wait.': 'Bezig met verifiëren... even geduld a.u.b.'
 
+# Without JavaScript (Tomvondracek\Altcha\Widget\WidgetRenderer)
+'This form can’t be sent without JavaScript.': 'Dit formulier kan niet zonder JavaScript worden verzonden.'
+
 # Form field error (Tomvondracek\Altcha\Form\AltchaType)
 'The check that you are not a robot failed. Please submit the form again.': 'De controle dat u geen robot bent, is mislukt. Verstuur het formulier opnieuw.'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\AssetsNoticeWidget)
-'The ALTCHA widget files are missing or outdated: the login check is switched off and protected forms may not work.': 'De ALTCHA-bestanden ontbreken of zijn verouderd: de controle bij het inloggen staat uit en beveiligde formulieren werken mogelijk niet.'
+'The ALTCHA widget files are missing: the login and the protected forms are not checked.': 'De ALTCHA-bestanden ontbreken: het inloggen en de beveiligde formulieren worden niet gecontroleerd.'
+'The ALTCHA widget files are outdated: the checks still run, but protected forms may not work.': 'De ALTCHA-bestanden zijn verouderd: de controles blijven actief, maar beveiligde formulieren werken mogelijk niet.'
 'Run on the server:': 'Voer uit op de server:'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\ServicesNoticeWidget)

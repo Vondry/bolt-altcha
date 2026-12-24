@@ -21,6 +21,11 @@
  * `new Worker(url)` is a Trusted Types sink as well. A `default` policy, created before the
  * widget, lets through the widget's texts and the URLs of the two workers below, nothing else.
  * The page's CSP must allow it: `trusted-types svelte-trusted-html default`.
+ *
+ * Two more things a visitor of a hidden widget would otherwise run into:
+ *   - A form that is sent before the widget is there, again while it is solving, or again after an
+ *     error, would go out without a solution. It waits, and is sent once.
+ *   - An error of the widget is inside the hidden element. It is shown while it lasts.
  */
 const here = new URL(import.meta.url);
 const version = here.searchParams.get('v');
@@ -46,7 +51,65 @@ if (globalThis.trustedTypes?.createPolicy && !globalThis.trustedTypes.defaultPol
     }
 }
 
-await import(asset('./altcha.js'));
+const widgetOf = (form) => [...document.querySelectorAll('altcha-widget')]
+    .find((widget) => widget.closest('form') === form || (form.id !== '' && widget.getAttribute('form') === form.id));
+
+// Forms that were sent before the widget was there, with the button that was used; null once it is.
+let waiting = new Map();
+let isLoaded = false;
+document.addEventListener('submit', (event) => {
+    const widget = widgetOf(event.target);
+    if (!widget) {
+        return;
+    }
+
+    // The visible modes tell the visitor themselves that they are not done yet.
+    const state = isLoaded && widget.getAttribute('auto') === 'onsubmit' ? widget.getState() : null;
+    if (['error', 'expired'].includes(state)) {
+        // The widget holds the form back only while it is unverified, so after an error the form would
+        // go out without a solution. This makes it try again.
+        widget.reset();
+    }
+
+    if (waiting || state === 'verifying') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        waiting?.set(event.target, event.submitter);
+    }
+}, true);
+
+const sendWaitingForms = () => {
+    const forms = waiting;
+    waiting = null;
+    forms.forEach((submitter, form) => form.requestSubmit(submitter));
+};
+
+// The event does not bubble, hence the capture phase.
+document.addEventListener('statechange', (event) => {
+    const widget = event.target;
+    if (widget.localName !== 'altcha-widget') {
+        return;
+    }
+
+    const { state } = event.detail;
+    const form = widget.closest('form') ?? document.getElementById(widget.getAttribute('form'));
+    form?.toggleAttribute('aria-busy', false);
+    if (state === 'verifying') {
+        form?.setAttribute('aria-busy', 'true');
+    }
+
+    if (widget.getAttribute('display') === 'invisible') {
+        widget.configure({ display: ['error', 'expired'].includes(state) ? 'standard' : 'invisible' });
+    }
+}, true);
+
+try {
+    await import(asset('./altcha.js'));
+} catch (error) {
+    // Without the widget the server rejects the form, and says so.
+    sendWaitingForms();
+    throw error;
+}
 
 const worker = (file) => () => new Worker(asset(`./workers/${file}`));
 for (const algorithm of ['PBKDF2/SHA-256', 'PBKDF2/SHA-384', 'PBKDF2/SHA-512']) {
@@ -65,3 +128,9 @@ for (const element of document.querySelectorAll('script[type="application/json"]
         console.error('bolt-altcha: unreadable texts for "%s"', language, error);
     }
 }
+
+// After the widgets on the page have mounted.
+setTimeout(() => {
+    isLoaded = true;
+    sendWaitingForms();
+});

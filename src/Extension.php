@@ -56,8 +56,9 @@ final class Extension extends BaseExtension
             $this->addWidget(new LoginWidget());
         }
 
-        if (! (new AssetsStatus($projectDir, $public))->isCurrent()) {
-            $this->addWidget(new AssetsNoticeWidget());
+        $assets = new AssetsStatus($projectDir, $public);
+        if (! $assets->isCurrent()) {
+            $this->addWidget(new AssetsNoticeWidget($assets->isPublished()));
         }
 
         if (ServicesStatus::isOutdated($projectDir)) {

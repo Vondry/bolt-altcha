@@ -64,13 +64,27 @@ final readonly class Verifier
 
     /**
      * Verifies the field `field_name` (default `altcha`) of a POSTed form, the way the widget
-     * submits it when it is not part of a Symfony form.
+     * submits it when it is not part of a Symfony form, or the same key of a JSON body.
      */
     public function verifyRequest(Request $request, string $profile): VerificationResult
     {
         $fieldName = $this->configLoader->load()->fieldName;
 
-        return $this->verify($request->request->all()[$fieldName] ?? null, $profile);
+        return $this->verify($request->request->all()[$fieldName] ?? self::json($request)[$fieldName] ?? null, $profile);
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function json(Request $request): array
+    {
+        if ($request->getContentTypeFormat() !== 'json') {
+            return [];
+        }
+
+        $data = json_decode($request->getContent(), true);
+
+        return is_array($data) ? $data : [];
     }
 
     private function check(mixed $payload, string $profile, string $algorithm): Status

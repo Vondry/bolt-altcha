@@ -10,6 +10,8 @@ use Psr\Log\AbstractLogger;
 use stdClass;
 use Stringable;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Tomvondracek\Altcha\Exception\InvalidConfigurationException;
 use Tomvondracek\Altcha\Tests\AltchaTestTrait;
 use Tomvondracek\Altcha\Widget\WidgetRenderer;
@@ -38,7 +40,7 @@ final class WidgetRendererTest extends TestCase
             ],
         ])->render('newsletter');
 
-        self::assertStringEndsWith(
+        self::assertStringContainsString(
             '<altcha-widget challenge="/altcha/challenge/newsletter" name="altcha" language="en" auto="onsubmit" display="floating" configuration="{&quot;hideLogo&quot;:true}" type="switch"></altcha-widget>',
             $html
         );
@@ -67,7 +69,7 @@ final class WidgetRendererTest extends TestCase
             'language' => 'de',
         ], 'contact[altcha]');
 
-        self::assertStringEndsWith(
+        self::assertStringContainsString(
             '<altcha-widget challenge="/altcha/challenge/default" name="contact[altcha]" language="de" auto="onload" configuration="{&quot;hideLogo&quot;:true,&quot;minDuration&quot;:1000}" workers="2" debug></altcha-widget>',
             $html
         );
@@ -94,6 +96,7 @@ final class WidgetRendererTest extends TestCase
 
         self::assertSame(
             '<link rel="stylesheet" href="/assets/altcha/altcha.css?v=' . WidgetRenderer::ASSETS_VERSION . '">'
+            . '<link rel="modulepreload" href="/assets/altcha/altcha.js?v=' . WidgetRenderer::ASSETS_VERSION . '">'
             . '<script type="module" src="/assets/altcha/bolt-altcha.js?v=' . WidgetRenderer::ASSETS_VERSION . '"></script>',
             $renderer->scripts()
         );
@@ -279,7 +282,7 @@ final class WidgetRendererTest extends TestCase
             ],
         ];
 
-        self::assertSame('', $this->widgetRenderer($this->services($loginOn), new Request(), false)->renderLogin(), 'widget not published');
+        self::assertSame('', $this->widgetRenderer($this->services($loginOn, published: false))->renderLogin(), 'widget not published');
         self::assertSame('', $this->widgetRenderer($this->services($loginOn, null, '!ChangeMe!'))->renderLogin(), 'weak key');
     }
 
@@ -398,5 +401,40 @@ final class WidgetRendererTest extends TestCase
         }
 
         return $strings;
+    }
+
+    /**
+     * After an update without `extensions:configure` the old files are still there. Under the new
+     * version's address, a CDN would keep them after the update is complete.
+     */
+    public function testUrlsHaveTheVersionThatIsPublished(): void
+    {
+        $services = $this->services();
+        $requests = new RequestStack();
+        $requests->push(new Request());
+        $renderer = new WidgetRenderer($services->loader, self::createStub(UrlGeneratorInterface::class), $requests, new WidgetTexts(self::translator()), $services->protection, $this->assets(true, '3.7.0-1'));
+
+        self::assertStringContainsString('altcha.css?v=3.7.0-1"', $renderer->scripts());
+        self::assertStringNotContainsString(WidgetRenderer::ASSETS_VERSION, $renderer->scripts());
+    }
+
+    /**
+     * The browser would only learn about this file from the loader.
+     */
+    public function testTheWidgetItselfIsPreloaded(): void
+    {
+        self::assertStringContainsString(
+            '<link rel="modulepreload" href="/assets/altcha/altcha.js?v=' . WidgetRenderer::ASSETS_VERSION . '">',
+            $this->renderer()
+                ->scripts()
+        );
+    }
+
+    public function testVisitorsWithoutJavaScriptAreTold(): void
+    {
+        self::assertStringEndsWith('</altcha-widget><noscript><p class="altcha-noscript">This form can’t be sent without JavaScript.</p></noscript>', $this->renderer()->render('default'));
+        self::assertStringContainsString('<p class="altcha-noscript">Tento formulář nelze odeslat bez JavaScriptu.</p>', $this->renderer()->render('default', [
+            'language' => 'cs',
+        ]));
     }
 }

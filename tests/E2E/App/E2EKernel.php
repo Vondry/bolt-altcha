@@ -131,6 +131,9 @@ final class E2EKernel extends Kernel
                         'login_path' => 'member_login',
                         'check_path' => 'member_login_check',
                     ],
+                    'json_login' => [
+                        'check_path' => 'api_login_check',
+                    ],
                     'login_throttling' => [
                         'max_attempts' => 50,
                     ],
@@ -186,9 +189,14 @@ final class E2EKernel extends Kernel
             ->controller([TestController::class, 'resetPasswordRequest']);
         $routes->add('bolt_reset_password', '/bolt/reset-password/reset')
             ->controller([TestController::class, 'changePassword']);
+        $routes->add('two_forms', '/two-forms')
+            ->controller([TestController::class, 'twoForms']);
         $routes->add('member_login', '/member/login')
             ->controller([TestController::class, 'homepage']);
         $routes->add('member_login_check', '/member/login-check')
+            ->methods(['POST']);
+        $routes->add('api_login_check', '/api/login-check')
+            ->controller([TestController::class, 'homepage'])
             ->methods(['POST']);
         $routes->add('newsletter_subscribe', '/newsletter')
             ->controller([TestController::class, 'newsletter'])

@@ -101,7 +101,7 @@ final class TranslationsTest extends TestCase
     public function testCatalogsMatchTheMessagesTheCodeUses(): void
     {
         self::assertSame(
-            [...array_values(WidgetTexts::MESSAGES), AltchaType::ERROR_MESSAGE, ...self::templateMessages()],
+            [...array_values(WidgetTexts::MESSAGES), WidgetTexts::NO_SCRIPT, AltchaType::ERROR_MESSAGE, ...self::templateMessages()],
             array_keys(self::catalog(Extension::TRANSLATION_DOMAIN, 'en'))
         );
         self::assertSame([LoginAltchaSubscriber::MESSAGE_KEY], array_keys(self::catalog('security', 'en')));

@@ -19,11 +19,15 @@
 'Verifying...': 'Γίνεται επαλήθευση...'
 'Verifying... please wait.': 'Γίνεται επαλήθευση... παρακαλώ περιμένετε.'
 
+# Without JavaScript (Tomvondracek\Altcha\Widget\WidgetRenderer)
+'This form can’t be sent without JavaScript.': 'Αυτή η φόρμα δεν μπορεί να σταλεί χωρίς JavaScript.'
+
 # Form field error (Tomvondracek\Altcha\Form\AltchaType)
 'The check that you are not a robot failed. Please submit the form again.': 'Ο έλεγχος ότι δεν είστε ρομπότ απέτυχε. Υποβάλετε ξανά τη φόρμα.'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\AssetsNoticeWidget)
-'The ALTCHA widget files are missing or outdated: the login check is switched off and protected forms may not work.': 'Τα αρχεία του ALTCHA λείπουν ή είναι παλιά: ο έλεγχος κατά τη σύνδεση είναι απενεργοποιημένος και οι προστατευμένες φόρμες ίσως δεν λειτουργούν.'
+'The ALTCHA widget files are missing: the login and the protected forms are not checked.': 'Τα αρχεία του ALTCHA λείπουν: η σύνδεση και οι προστατευμένες φόρμες δεν ελέγχονται.'
+'The ALTCHA widget files are outdated: the checks still run, but protected forms may not work.': 'Τα αρχεία του ALTCHA είναι παλιά: οι έλεγχοι συνεχίζονται, αλλά οι προστατευμένες φόρμες μπορεί να μη λειτουργούν.'
 'Run on the server:': 'Εκτελέστε στον διακομιστή:'
 
 # Dashboard notice (Tomvondracek\Altcha\Assets\ServicesNoticeWidget)

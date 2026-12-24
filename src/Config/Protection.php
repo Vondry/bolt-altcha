@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tomvondracek\Altcha\Config;
 
 use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
 use Symfony\Contracts\Service\ResetInterface;
 use Tomvondracek\Altcha\Assets\AssetsStatus;
 use Tomvondracek\Altcha\Challenge\HmacKeyProvider;
@@ -34,8 +33,10 @@ final class Protection implements ResetInterface
     public function __construct(
         private readonly AltchaConfigLoader $configLoader,
         private readonly HmacKeyProvider $keys,
-        private readonly LoggerInterface $logger = new NullLogger(),
-        private readonly ?AssetsStatus $assets = null,
+        // In this order also in 1.0: right after an update, Bolt runs its commands with the container
+        // that was compiled before it.
+        private readonly LoggerInterface $logger,
+        private readonly AssetsStatus $assets,
         private readonly ?LogThrottle $logThrottle = null,
     ) {
     }
@@ -56,7 +57,7 @@ final class Protection implements ResetInterface
             return null;
         }
 
-        $this->published ??= $this->assets?->isPublished() ?? true;
+        $this->published ??= $this->assets->isPublished();
         if (! $this->published) {
             $this->critical('assets', 'ALTCHA is not active: the widget is not published in public/assets/altcha. Run `bin/console extensions:configure`.');
 

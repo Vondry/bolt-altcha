@@ -21,7 +21,7 @@ final class AltchaConfigTest extends TestCase
         self::assertSame('altcha', $config->fieldName);
         self::assertSame(['default'], array_keys($config->profiles));
         self::assertEquals(new ChallengeSettings(), $config->profiles['default']->challenge);
-        self::assertSame([], $config->profiles['default']->widget);
+        self::assertSame(AltchaConfig::DEFAULT_WIDGET, $config->profiles['default']->widget);
         self::assertNull($config->loginProfile);
         self::assertSame([], $config->forms);
         self::assertSame([], $config->routes);

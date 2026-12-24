@@ -17,7 +17,7 @@ final readonly class Profile
     public const NAME_PATTERN = '[a-z0-9][a-z0-9_-]{0,63}';
 
     /**
-     * @param array<string, mixed> $widget <altcha-widget> attributes, verbatim (see WidgetAttributes)
+     * @param array<string, mixed> $widget <altcha-widget> attributes, verbatim
      */
     public function __construct(
         public string $name,
