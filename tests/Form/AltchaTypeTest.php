@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tomvondracek\Altcha\Tests\Form;
 
 use PHPUnit\Framework\TestCase;
+use Stringable;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
@@ -108,8 +109,9 @@ final class AltchaTypeTest extends TestCase
 
         $vars = $view['altcha']->vars;
         self::assertIsArray($vars);
-        $html = $vars['altcha_html'] ?? null;
-        self::assertIsString($html);
+        // What a project's own form theme from before 1.1 prints.
+        self::assertInstanceOf(Stringable::class, $vars['altcha_html'] ?? null);
+        $html = (string) $vars['altcha_html'];
         self::assertStringContainsString('name="contact[altcha]"', $html);
         self::assertStringContainsString('display="floating"', $html);
         self::assertIsArray($vars['block_prefixes'] ?? null);

@@ -77,10 +77,10 @@ abstract class E2ETestCase extends TestCase
      * @param array<string, mixed>  $parameters POST fields (or query for GET)
      * @param array<string, string> $server
      */
-    protected function request(string $method, string $uri, array $parameters = [], array $server = []): Response
+    protected function request(string $method, string $uri, array $parameters = [], array $server = [], ?string $content = null): Response
     {
         $kernel = $this->kernel ?? throw new RuntimeException('Call bootSite() first.');
-        $request = Request::create($uri, $method, $parameters, $this->cookies, [], $server);
+        $request = Request::create($uri, $method, $parameters, $this->cookies, [], $server, $content);
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
 

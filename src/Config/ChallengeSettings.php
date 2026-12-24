@@ -39,6 +39,14 @@ final readonly class ChallengeSettings
     public const MAX_COUNTER = 1_000_000;
 
     /**
+     * The visitor's work is `cost` × `counter`. One derivation at cost 10,000 takes about 4 ms on a
+     * laptop, so this much takes 5 to 40 s there, depending on the number of its cores. A phone needs
+     * several times longer, and over the rate limit the counters are multiplied
+     * (ChallengeController::HARDER), while the widget gives up after 90 s.
+     */
+    public const MAX_WORK = 100_000_000;
+
+    /**
      * A day: a solved challenge is remembered (ReplayStore) as long as it is valid.
      */
     public const MAX_EXPIRES = 86_400;
@@ -53,6 +61,14 @@ final readonly class ChallengeSettings
         public int $keyLength = 32,
         public int $expires = 600,
     ) {
+    }
+
+    /**
+     * Whether a slow device may not solve it in time.
+     */
+    public function isTooHard(): bool
+    {
+        return $this->cost * $this->counterMax > self::MAX_WORK;
     }
 
     /**

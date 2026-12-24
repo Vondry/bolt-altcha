@@ -46,7 +46,7 @@ final class AltchaTwigExtensionTest extends TestCase
         [$scripts, $widget, $url] = explode('|', $html);
         self::assertStringStartsWith('<link rel="stylesheet"', $scripts);
         self::assertStringStartsWith('<script type="application/json" data-bolt-altcha-i18n="en">', $widget);
-        self::assertStringEndsWith('<altcha-widget challenge="/altcha/challenge/newsletter" name="altcha" language="en" display="floating"></altcha-widget>', $widget);
+        self::assertStringContainsString('<altcha-widget challenge="/altcha/challenge/newsletter" name="altcha" language="en" auto="onsubmit" display="floating" ', $widget);
         self::assertSame('/altcha/challenge/newsletter', $url);
     }
 

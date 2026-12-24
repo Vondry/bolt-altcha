@@ -38,6 +38,19 @@ final readonly class AltchaConfig
      */
     public const RESERVED_WIDGET_ATTRIBUTES = ['challenge', 'name'];
 
+    /**
+     * The widget when the config has no `widget` map: hidden, it solves its challenge when the form
+     * is sent. The same as in config/config.yaml. A map of the site is used as it is written.
+     */
+    public const DEFAULT_WIDGET = [
+        'auto' => 'onsubmit',
+        'display' => 'invisible',
+        'configuration' => [
+            'hideLogo' => true,
+            'hideFooter' => true,
+        ],
+    ];
+
     private const KEYS = [
         'enabled', 'field_name', 'challenge', 'widget', 'profiles', 'bolt', 'forms', 'routes', 'on_route_failure',
         'challenge_rate_limit',
@@ -182,7 +195,7 @@ final readonly class AltchaConfig
     private static function profiles(array $raw): array
     {
         $challenge = ChallengeSettings::fromArray(self::map($raw, 'challenge'), new ChallengeSettings(), 'challenge');
-        $widget = self::widget(self::map($raw, 'widget'), 'widget');
+        $widget = isset($raw['widget']) ? self::widget(self::map($raw, 'widget'), 'widget') : self::DEFAULT_WIDGET;
 
         $rawProfiles = self::map($raw, 'profiles');
         $rawProfiles += [self::DEFAULT_PROFILE => []];

@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Tomvondracek\Altcha\Tests\Config;
 
 use Bolt\Configuration\Config;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
+use Psr\Log\NullLogger;
 use Stringable;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\RouterInterface;
 use Tomvondracek\Altcha\Challenge\HmacKeyProvider;
 use Tomvondracek\Altcha\Config\AltchaConfigLoader;
 use Tomvondracek\Altcha\Config\ConfigValidationWarmer;
@@ -29,7 +34,7 @@ final class ProtectionTest extends TestCase
 
     public function testActiveWithAValidConfigAndAStrongKey(): void
     {
-        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG));
+        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $this->assets());
 
         self::assertNotNull($protection->activeConfig());
     }
@@ -38,7 +43,7 @@ final class ProtectionTest extends TestCase
     {
         $protection = new Protection($this->configLoader([
             'enabled' => false,
-        ]), new HmacKeyProvider(self::STRONG));
+        ]), new HmacKeyProvider(self::STRONG), $this->assets());
 
         self::assertNull($protection->activeConfig());
     }
@@ -47,7 +52,7 @@ final class ProtectionTest extends TestCase
     {
         $logger = $this->logger();
         $loader = $this->brokenLoader("challenge:\n  cost: lots\n", $logger);
-        $protection = new Protection($loader, new HmacKeyProvider(self::STRONG), $logger);
+        $protection = new Protection($loader, new HmacKeyProvider(self::STRONG), $this->assets(), $logger);
 
         self::assertNull($protection->activeConfig());
         self::assertNull($protection->activeConfig());
@@ -71,7 +76,7 @@ final class ProtectionTest extends TestCase
     public function testWeakKeySwitchesItOffAndIsLoggedOnce(): void
     {
         $logger = $this->logger();
-        $protection = new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $logger);
+        $protection = new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $this->assets(), $logger);
 
         self::assertNull($protection->activeConfig());
         self::assertNull($protection->activeConfig());
@@ -90,7 +95,7 @@ final class ProtectionTest extends TestCase
     public function testUnpublishedWidgetSwitchesItOffAndIsLoggedOnce(): void
     {
         $logger = $this->logger();
-        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $logger, $this->assets(false));
+        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $this->assets(false), $logger);
 
         self::assertNull($protection->activeConfig());
         self::assertNull($protection->activeConfig());
@@ -98,7 +103,7 @@ final class ProtectionTest extends TestCase
         self::assertSame('critical', $logger->records[0][0]);
         self::assertStringContainsString('extensions:configure', $logger->records[0][1]);
 
-        self::assertNotNull((new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $logger, $this->assets()))->activeConfig());
+        self::assertNotNull((new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $this->assets(), $logger))->activeConfig());
     }
 
     /**
@@ -114,7 +119,7 @@ final class ProtectionTest extends TestCase
 
         // One new instance per request, as in PHP-FPM.
         for ($i = 0; $i < 5; ++$i) {
-            (new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $logger, null, $throttle))->activeConfig();
+            (new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $this->assets(), $logger, $throttle))->activeConfig();
             (new AltchaConfigLoader($this->boltConfig($broken), $logger, $throttle))->tryLoad();
         }
 
@@ -136,7 +141,7 @@ final class ProtectionTest extends TestCase
 
     public function testWarmerFailsTheDeployOnAnInvalidConfig(): void
     {
-        $warmer = new ConfigValidationWarmer($this->brokenLoader("enabled: maybe\n"), new HmacKeyProvider(self::STRONG));
+        $warmer = new ConfigValidationWarmer($this->brokenLoader("enabled: maybe\n"), new HmacKeyProvider(self::STRONG), self::createStub(RouterInterface::class));
 
         // Optional: `cache:clear` and `cache:warmup` run it, a web request that rebuilds the
         // container doesn't (it would fail that visitor's request).
@@ -153,7 +158,7 @@ final class ProtectionTest extends TestCase
             'bolt' => [
                 'login' => true,
             ],
-        ]), new HmacKeyProvider('!ChangeMe!'));
+        ]), new HmacKeyProvider('!ChangeMe!'), self::createStub(RouterInterface::class));
 
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('APP_SECRET');
@@ -167,7 +172,7 @@ final class ProtectionTest extends TestCase
      */
     public function testWarmerIgnoresAWeakKeyWhileNothingIsProtected(): void
     {
-        $warmer = new ConfigValidationWarmer($this->configLoader(), new HmacKeyProvider('!ChangeMe!'));
+        $warmer = new ConfigValidationWarmer($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), self::createStub(RouterInterface::class));
 
         self::assertSame([], $warmer->warmUp('/tmp'));
     }
@@ -212,5 +217,85 @@ final class ProtectionTest extends TestCase
                 $this->records[] = [is_string($level) ? $level : '', $text];
             }
         };
+    }
+
+    /**
+     * A misspelled name would leave the form unprotected, without a word.
+     */
+    public function testWarmerFailsTheDeployOnARouteThatDoesNotExist(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('routes.newsletter_subcribe');
+
+        $this->warmer([
+            'routes' => [
+                'newsletter_subcribe' => true,
+            ],
+        ])->warmUp('/tmp');
+    }
+
+    public function testWarmerKnowsRoutesByTheNameOfTheRequest(): void
+    {
+        self::assertSame([], $this->warmer([
+            'routes' => [
+                'newsletter_subscribe' => true,
+                // `contact.cs` and `contact.en`: Symfony names the request's route `contact`.
+                'contact' => true,
+            ],
+        ])->warmUp('/tmp'));
+    }
+
+    /**
+     * The widget gives up after 90 seconds. With the hidden widget, nobody would know why.
+     */
+    #[TestWith([10_000, 10_000, false])]
+    #[TestWith([10_000, 10_001, true])]
+    #[TestWith([1_000, 100_000, false])]
+    #[TestWith([200, 1_000_000, true])]
+    public function testWarmerWarnsAboutChallengesThatTakeTooLong(int $cost, int $counterMax, bool $warns): void
+    {
+        $logger = new class() extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->messages[] = json_encode($context, JSON_THROW_ON_ERROR);
+            }
+        };
+
+        $this->warmer([
+            'profiles' => [
+                'hard' => [
+                    'challenge' => [
+                        'cost' => $cost,
+                        'counter_max' => $counterMax,
+                    ],
+                ],
+            ],
+        ], $logger)->warmUp('/tmp');
+
+        self::assertCount($warns ? 1 : 0, $logger->messages);
+        self::assertStringContainsString($warns ? 'hard' : '', implode('', $logger->messages));
+    }
+
+    /**
+     * @param array<array-key, mixed> $config
+     */
+    private function warmer(array $config, ?AbstractLogger $logger = null): ConfigValidationWarmer
+    {
+        $routes = new RouteCollection();
+        $routes->add('newsletter_subscribe', new Route('/newsletter'));
+        foreach (['cs' => '/kontakt', 'en' => '/en/contact'] as $locale => $path) {
+            $routes->add('contact.' . $locale, new Route($path, [
+                '_locale' => $locale,
+                '_canonical_route' => 'contact',
+            ]));
+        }
+        $router = self::createStub(RouterInterface::class);
+        $router->method('getRouteCollection')
+            ->willReturn($routes);
+
+        return new ConfigValidationWarmer($this->configLoader($config), new HmacKeyProvider(self::STRONG), $router, $logger ?? new NullLogger());
     }
 }

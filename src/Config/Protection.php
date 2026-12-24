@@ -34,8 +34,8 @@ final class Protection implements ResetInterface
     public function __construct(
         private readonly AltchaConfigLoader $configLoader,
         private readonly HmacKeyProvider $keys,
+        private readonly AssetsStatus $assets,
         private readonly LoggerInterface $logger = new NullLogger(),
-        private readonly ?AssetsStatus $assets = null,
         private readonly ?LogThrottle $logThrottle = null,
     ) {
     }
@@ -56,7 +56,7 @@ final class Protection implements ResetInterface
             return null;
         }
 
-        $this->published ??= $this->assets?->isPublished() ?? true;
+        $this->published ??= $this->assets->isPublished();
         if (! $this->published) {
             $this->critical('assets', 'ALTCHA is not active: the widget is not published in public/assets/altcha. Run `bin/console extensions:configure`.');
 

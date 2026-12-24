@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tomvondracek\Altcha\Tests\E2E;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Tomvondracek\Altcha\Tests\E2E\App\TestUserRepository;
 
@@ -98,5 +99,60 @@ final class RouteGuardE2ETest extends E2ETestCase
         ] + self::CONFIG);
 
         self::assertSame(Response::HTTP_FORBIDDEN, $this->request('POST', '/newsletter')->getStatusCode());
+    }
+
+    /**
+     * As a front end sends it, and as Symfony's `json_login` wants it.
+     */
+    public function testASolutionInAJsonBodyCounts(): void
+    {
+        $this->bootSite(self::CONFIG);
+
+        self::assertSame('subscribed', $this->json('/newsletter', [
+            'email' => 'a@example.com',
+            'altcha' => $this->solution('default'),
+        ])->getContent());
+    }
+
+    /**
+     * A script has no use for a redirect to the page it is on.
+     */
+    #[TestWith(['{"email": "a@example.com"}'])]
+    #[TestWith(['{"altcha": ["a"]}'])]
+    #[TestWith(['"text"'])]
+    #[TestWith(['{not json'])]
+    public function testAJsonBodyWithoutASolutionIsRejected(string $body): void
+    {
+        $this->bootSite(self::CONFIG);
+
+        self::assertSame(Response::HTTP_FORBIDDEN, $this->json('/newsletter', $body)->getStatusCode());
+    }
+
+    public function testAJsonLoginIsProtected(): void
+    {
+        $this->bootSite([
+            'routes' => [
+                'api_login_check' => true,
+            ],
+        ]);
+        $credentials = [
+            'username' => TestUserRepository::USERNAME,
+            'password' => TestUserRepository::PASSWORD,
+        ];
+
+        self::assertSame(Response::HTTP_FORBIDDEN, $this->json('/api/login-check', $credentials)->getStatusCode());
+        self::assertSame('home', $this->json('/api/login-check', $credentials + [
+            'altcha' => $this->solution('default'),
+        ])->getContent(), 'the controller runs for a user who has logged in');
+    }
+
+    /**
+     * @param array<string, mixed>|string $body
+     */
+    private function json(string $uri, array|string $body): Response
+    {
+        return $this->request('POST', $uri, [], [
+            'CONTENT_TYPE' => 'application/json',
+        ], is_string($body) ? $body : json_encode($body, JSON_THROW_ON_ERROR));
     }
 }

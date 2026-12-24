@@ -19,7 +19,7 @@ pictures to click, no third-party request, no cookie. By default nothing is show
   override.
 - **Hard to break a site with**: a typo in the config or a missing deploy step switches the protection off and logs it,
   instead of turning every form and the admin login into an error page; the cache warm-up (`cache:clear`) fails on the
-  same mistakes, so a deploy catches them.
+  same mistakes, and on a route that doesn't exist, so a deploy catches them.
 - **Strict CSP friendly**: the widget, its workers and its translations are served from your site. Tested under
   `Content-Security-Policy: default-src 'self'`. With Trusted Types enforced (`require-trusted-types-for 'script'`),
   allow the widget's policy and the loader's `default` policy: `trusted-types svelte-trusted-html default`. The
@@ -28,7 +28,8 @@ pictures to click, no third-party request, no cookie. By default nothing is show
 ## Requirements
 
 - Bolt CMS `^6.0`, PHP `>=8.2`
-- Visitors' browsers with Web Crypto (every current browser). Without JavaScript a protected form can't be sent.
+- Visitors' browsers with Web Crypto (every current browser). Without JavaScript a protected form can't be sent;
+  the page says so.
 - **HTTPS.** Browsers offer Web Crypto only on secure pages (HTTPS, or `localhost`): served over plain HTTP, the widget
   can't solve its challenge and a protected form (the login too) can't be sent. A login page served over HTTP is
   logged as a warning. Behind a proxy that terminates TLS, configure Symfony's trusted proxies.
@@ -108,6 +109,9 @@ $builder->add('altcha', AltchaType::class, [
 ]);
 ```
 
+A form name can't be checked in advance, because forms are made while a request runs. After switching one on, send the
+form once with JavaScript turned off: it must be refused.
+
 The field is not mapped to the form data. It is checked on submit (not as a validation constraint, so whatever
 `validation_groups` the form has) and puts a translated error on itself.
 
@@ -131,6 +135,8 @@ Then have it checked in one of three ways:
    routes:
      newsletter_subscribe: newsletter
    ```
+   A pair of routes for the default and the other languages, like Bolt's `search` and `search_locale`, needs both names.
+   A route with a path per language has one name.
 2. **With an attribute** on your controller (class or method):
    ```php
    use Tomvondracek\Altcha\Attribute\RequireAltcha;
@@ -153,6 +159,17 @@ Routes and the attribute answer a failure as `on_route_failure` says: `redirect_
 to the form (the path and query of the `Referer`, only on the same host, else the homepage) with a flash message of type `error`, translated
 in the `messages` domain; `reject` answers `403` with an empty body. Only unsafe methods (POST, PUT, PATCH, DELETE) are checked.
 
+**A front end that sends JSON** (also to `json_login`) puts the solution into the body under the name of the field,
+`{"email": "…", "altcha": "…"}`. A failure is always answered with `403` there.
+
+**A form that is sent with `fetch()`** stays on the page, and a solution works once. Reset the widget after every answer,
+or the second attempt fails:
+
+```js
+const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+form.querySelector('altcha-widget').reset();
+```
+
 A form that posts straight to another service (a Mailchimp or Ecomail embed) can't be protected: its data never
 reaches Bolt. Post it to a route of your own, check it there and forward it.
 
@@ -167,7 +184,9 @@ reaches Bolt. Post it to a route of your own, check it there and forward it.
 ## Configuration
 
 `config/extensions/tomvondracek-altcha.yaml` (a `tomvondracek-altcha_local.yaml` next to it overrides single keys,
-e.g. `enabled: false` on a development machine). Every key is optional; the copied file documents them all.
+e.g. `enabled: false` on a development machine). Every key is optional; the copied file documents them all. Your file
+replaces the shipped one: profiles that you leave out, like `login`, don't exist. Without a `widget` map the hidden
+widget below is used; a map of your own is used as you write it.
 
 ```yaml
 enabled: true                 # false: no widget, every check passes
@@ -239,6 +258,9 @@ split over several Web Workers. Measured with WebCrypto, one PBKDF2/SHA-256 deri
 0.15 ms on a recent laptop, so the defaults cost about 0.5 s there and 1–2 s on a cheap phone. For forms that attract
 more bots, raise the counters; keep them low where visitors are on slow phones.
 
+The widget gives up after 90 seconds, and over the rate limit challenges are four times harder. `cache:clear` logs a
+warning when `cost × counter_max` is over 100,000,000, which a slow phone may not manage in that time.
+
 The widget counts from 0, but a solver written for the purpose can start at `counter_min`: a bot's average work is
 `cost × (counter_max − counter_min) / 2`. `counter_min` adds work for honest visitors only; the width of the range is
 what a bot pays.
@@ -292,7 +314,7 @@ once: watch the log for these errors.
 
 **Mistakes don't take the site down.** The hooks that run on their own (the login check, fields added to Bolt's forms
 and to `forms:`, `routes:`, `#[RequireAltcha]`, the challenge endpoint) switch off, logged as critical, while the config
-is invalid, no strong key is set or the widget isn't published. Each problem is logged at most once every five minutes,
+is invalid, can't be read or is empty, no strong key is set or the widget isn't published. Each problem is logged at most once every five minutes,
 so a broken setup doesn't turn into an alert per request. `cache:clear`/`cache:warmup` fails on an invalid config or
 a weak key, so deploys catch them; a web request that rebuilds the cache (after Bolt's "Clear the cache") doesn't, so
 it never fails a visitor's request. Code that uses the extension on purpose (`altcha_widget()`, `AltchaType` in your
@@ -302,6 +324,7 @@ form, the `Verifier`) still throws, so you see the error.
 (`public/assets/altcha/VERSION` tells which version is published), or an outdated copy of the extension's services
 (`config/packages/extension_bolt-altcha.yaml`). The dashboard then shows a notice. Without the widget files every
 automatic check stands down (logged as critical) instead of locking editors out of the login and the password reset.
+With outdated files the checks go on.
 Run `bin/console extensions:configure`.
 
 To switch everything off in an emergency, put `enabled: false` into
@@ -318,9 +341,10 @@ address and limit (logged as a warning when it happens); trust only your proxies
 ## Privacy
 
 The widget, its workers and the challenge endpoint (`/altcha/challenge/{profile}`) are on your site. ALTCHA sets no
-cookie and stores nothing in the browser. The extension stores a hash of each used challenge until it expires, and the
-rate limiter counts challenges per client (IPv4 address or IPv6 `/64`) for a minute in `var/cache`. Nothing for the cookie banner; the privacy policy may mention a self-hosted anti-spam check without personal
-data.
+cookie and stores nothing in the browser. The extension stores a hash of each used challenge until it expires. To limit
+abuse, it counts challenges per client for a minute in `var/cache`, under a keyed hash of the IP address, which it
+doesn't store itself; such a file can stay there for some time after it has expired. Nothing for the cookie banner; the
+privacy policy may mention a self-hosted anti-spam check that processes the IP address for a short time.
 
 ## Development
 

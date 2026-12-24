@@ -37,6 +37,11 @@ final readonly class WidgetTexts
         'waitAlert' => 'Verifying... please wait.',
     ];
 
+    /**
+     * Printed for visitors without JavaScript; the widget doesn't know it.
+     */
+    public const NO_SCRIPT = 'This form can’t be sent without JavaScript.';
+
     public function __construct(
         private TranslatorInterface $translator,
     ) {
@@ -49,9 +54,14 @@ final readonly class WidgetTexts
     {
         $texts = [];
         foreach (self::MESSAGES as $key => $message) {
-            $texts[$key] = $this->translator->trans($message, [], Extension::TRANSLATION_DOMAIN, $locale);
+            $texts[$key] = $this->message($message, $locale);
         }
 
         return $texts;
+    }
+
+    public function message(string $message, string $locale): string
+    {
+        return $this->translator->trans($message, [], Extension::TRANSLATION_DOMAIN, $locale);
     }
 }

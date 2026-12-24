@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tomvondracek\Altcha\Form;
 
+use Closure;
+use Stringable;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
@@ -76,7 +78,28 @@ final class AltchaType extends AbstractType
         $vars = is_array($view->vars) ? $view->vars : [];
         $fullName = $vars['full_name'] ?? null;
 
-        $vars['altcha_html'] = $this->renderer->render($profile, $widget, is_string($fullName) ? $fullName : null);
+        $fullName = is_string($fullName) ? $fullName : null;
+
+        // Rendered by the form theme, when the field is printed: the first widget of a page brings
+        // the script, and a view that is created but not shown would take it along.
+        $vars['altcha_profile'] = $profile;
+        $vars['altcha_attributes'] = $widget;
+        $vars['altcha_name'] = $fullName;
+        // For a project's own `altcha_widget` block from before 1.1; to be removed in 2.0.
+        $vars['altcha_html'] = new class(fn (): string => $this->renderer->render($profile, $widget, $fullName)) implements Stringable {
+            /**
+             * @param Closure(): string $render
+             */
+            public function __construct(
+                private readonly Closure $render,
+            ) {
+            }
+
+            public function __toString(): string
+            {
+                return ($this->render)();
+            }
+        };
         $view->vars = $vars;
     }
 

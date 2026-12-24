@@ -63,3 +63,4 @@ services:
     autoconfigure: true
     arguments:
       $rateLimitCache: '@bolt_altcha.rate_limit_pool'
+      $lockFactory: !service_closure '@bolt_altcha.lock_factory'

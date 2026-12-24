@@ -4,7 +4,11 @@
         <i class="fas fa-shield-alt" aria-hidden="true"></i> ALTCHA
     </div>
     <div class="card-body">
-        <p>{{ 'The ALTCHA widget files are missing or outdated: the login check is switched off and protected forms may not work.'|trans({}, 'bolt_altcha') }}</p>
+        {% if not published %}
+            <p>{{ 'The ALTCHA widget files are missing: the login and the protected forms are not checked.'|trans({}, 'bolt_altcha') }}</p>
+        {% else %}
+            <p>{{ 'The ALTCHA widget files are outdated: the checks still run, but protected forms may not work.'|trans({}, 'bolt_altcha') }}</p>
+        {% endif %}
         <p class="mb-0">{{ 'Run on the server:'|trans({}, 'bolt_altcha') }} <code>bin/console extensions:configure</code></p>
     </div>
 </div>

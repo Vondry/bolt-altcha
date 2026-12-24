@@ -6,6 +6,55 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Upgrading
+
+- Run `bin/console extensions:configure` and clear the cache, as after every update. If `cache:clear`
+  fails because the old container has the old constructors, delete `var/cache/prod` and run it again.
+- `cache:clear` now fails when a name under `routes` is not a route of the site, or when the config
+  file is empty or can't be read. Until now, the forms in question were unprotected without a word.
+- A config file without a `widget` map gets the hidden widget that the README describes, instead of a
+  visible box. To keep the box, add `widget: { display: standard }`.
+- A project with its own `altcha_widget` form theme block should print
+  `altcha_widget(altcha_profile, altcha_attributes, altcha_name)`. `altcha_html` still works until 2.0.
+
+### Security
+
+- The IP address of a visitor is no longer in the rate limiter's files, only a keyed hash of it, and
+  expired files are removed ten times as often. The privacy section of the README is corrected.
+- Challenges are counted under a lock, so parallel requests can't get more than the limit.
+- Requires Twig 3.32.1 and current patch releases of Symfony, which fix known vulnerabilities.
+
+### Fixed
+
+- With the hidden widget, a failure was invisible: the button just did nothing. The widget now shows
+  its message while the error lasts.
+- A form that is sent before the widget has loaded, or twice while it is solving, no longer goes out
+  without a solution.
+- JSON requests can carry a solution, so `json_login` and other JSON routes can be protected as the
+  README says. They are always answered with 403 when the check fails.
+- The script is printed with the first widget that is shown, not with the first form view that is
+  created. Pages that prepare two forms and show one had a widget that never started.
+- After an update without `extensions:configure`, the old files are no longer linked under the new
+  version's address, where a CDN would have kept them.
+- The dashboard notice says that the checks are off only when they are: with outdated widget files
+  they go on. The entry for 1.0.3 was wrong about this too.
+
+### Added
+
+- Visitors without JavaScript are told that the form can't be sent.
+- A warning during `cache:clear` about challenges that a slow device may not solve in time.
+- README: how to use the widget with `fetch()`.
+
+### Performance
+
+- The browser loads the widget together with its loader instead of after it.
+
+### Development
+
+- The widget is tested in a real browser (`npm test`), and CI compares the vendored files with the
+  npm package.
+- Removed `symfony/polyfill-php84`, which nothing uses.
+
 ## [1.0.10] - 2026-12-20
 
 ### Development

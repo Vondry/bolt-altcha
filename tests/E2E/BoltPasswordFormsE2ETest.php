@@ -142,4 +142,19 @@ final class BoltPasswordFormsE2ETest extends E2ETestCase
             $form => $fields,
         ]);
     }
+
+    /**
+     * A controller can prepare two forms and show one of them, or an error page can follow a view
+     * that was created already.
+     */
+    public function testAFormThatIsNotShownDoesNotTakeTheScriptWithIt(): void
+    {
+        $this->bootSite(self::CONFIG);
+
+        $html = (string) $this->request('GET', '/two-forms')->getContent();
+
+        self::assertSame(1, mb_substr_count($html, '<altcha-widget'));
+        self::assertSame(1, mb_substr_count($html, 'bolt-altcha.js'));
+        self::assertSame(1, mb_substr_count($html, 'data-bolt-altcha-i18n'));
+    }
 }

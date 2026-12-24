@@ -59,7 +59,10 @@ final class AltchaConfigLoader implements ResetInterface
         }
 
         try {
-            return $this->config = AltchaConfig::fromArray(self::parseFiles($this->files()));
+            $files = $this->files();
+            self::assertIsMap($files[0]);
+
+            return $this->config = AltchaConfig::fromArray(self::parseFiles($files));
         } catch (InvalidConfigurationException $exception) {
             throw $this->error = $exception;
         } catch (ParseException $exception) {
@@ -147,7 +150,23 @@ final class AltchaConfigLoader implements ResetInterface
         $main = $directory . DIRECTORY_SEPARATOR . self::CONFIG_BASENAME . '.yaml';
         $local = $directory . DIRECTORY_SEPARATOR . self::CONFIG_BASENAME . '_local.yaml';
 
-        return is_readable($main) ? [$main, $local] : [self::defaultConfigFile(), $local];
+        // Not is_readable(): the defaults protect nothing, so they must not stand in for a file
+        // that is there but can't be read.
+        return is_file($main) ? [$main, $local] : [self::defaultConfigFile(), $local];
+    }
+
+    /**
+     * An empty file, as a failed upload leaves it, would switch the protection off as well.
+     */
+    private static function assertIsMap(string $file): void
+    {
+        if (! is_readable($file)) {
+            throw new InvalidConfigurationException(sprintf('ALTCHA configuration: %s can\'t be read by this user.', $file));
+        }
+
+        if (! is_array(Yaml::parseFile($file))) {
+            throw new InvalidConfigurationException(sprintf('ALTCHA configuration: %s is empty or not a map of settings. Delete it to use the defaults.', $file));
+        }
     }
 
     /**

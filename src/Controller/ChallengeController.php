@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tomvondracek\Altcha\Controller;
 
+use Closure;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -14,11 +15,13 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
 use Tomvondracek\Altcha\Challenge\ChallengeFactory;
+use Tomvondracek\Altcha\Challenge\HmacKeyProvider;
 use Tomvondracek\Altcha\Config\AltchaConfig;
 use Tomvondracek\Altcha\Config\Profile;
 use Tomvondracek\Altcha\Config\Protection;
@@ -58,7 +61,15 @@ final readonly class ChallengeController
     /**
      * Expired rate limiter entries are removed on about one counted challenge in this many.
      */
-    private const PRUNE_EVERY = 500;
+    private const PRUNE_EVERY = 50;
+
+    private const LOCK_PREFIX = 'bolt_altcha.rate_limit.lock.';
+
+    /**
+     * Clients whose hash starts with the same this many hex characters share a lock: 256 in all. A
+     * FlockStore never deletes its files, so a lock per client would leave one behind for each.
+     */
+    private const LOCK_BUCKET_CHARS = 2;
 
     public function __construct(
         private Protection $protection,
@@ -67,6 +78,8 @@ final readonly class ChallengeController
         private CacheItemPoolInterface $rateLimitCache,
         private LoggerInterface $logger = new NullLogger(),
         private ?LogThrottle $logThrottle = null,
+        private ?HmacKeyProvider $keys = null,
+        private LockFactory|Closure|null $lockFactory = null,
     ) {
     }
 
@@ -123,15 +136,7 @@ final readonly class ChallengeController
         }
 
         try {
-            $accepted = (new RateLimiterFactory([
-                'id' => 'bolt_altcha_challenge',
-                'policy' => 'sliding_window',
-                'limit' => $config->challengeRateLimit,
-                'interval' => '1 minute',
-            ], new CacheStorage($this->rateLimitCache)))
-                ->create(self::rateLimitKey($request->getClientIp()))
-                ->consume()
-                ->isAccepted();
+            $accepted = $this->count($config->challengeRateLimit, self::rateLimitKey($request->getClientIp()));
         } catch (Throwable $exception) {
             if ($this->logThrottle?->allow('challenge.rate_limit_store') ?? true) {
                 $this->logger->error('ALTCHA could not count challenges for the rate limit: {message} Challenges are handed out at their normal difficulty until it works again.', [
@@ -152,6 +157,35 @@ final readonly class ChallengeController
         }
 
         return ! $accepted;
+    }
+
+    /**
+     * Counts one challenge for the client and tells whether it is within the limit. The store gets
+     * a keyed hash instead of the address, which is personal data.
+     */
+    private function count(int $limit, string $client): bool
+    {
+        $client = hash_hmac('sha256', $client, $this->keys?->signatureKey() ?? '');
+        $limiter = (new RateLimiterFactory([
+            'id' => 'bolt_altcha_challenge',
+            'policy' => 'sliding_window',
+            'limit' => $limit,
+            'interval' => '1 minute',
+        ], new CacheStorage($this->rateLimitCache)))->create($client);
+
+        // Not passed to the factory, which would make a lock (and a file) per client.
+        $lockFactory = $this->lockFactory instanceof Closure ? ($this->lockFactory)() : $this->lockFactory;
+        $lock = $lockFactory instanceof LockFactory
+            ? $lockFactory->createLock(self::LOCK_PREFIX . mb_substr($client, 0, self::LOCK_BUCKET_CHARS), 30)
+            : null;
+        $lock?->acquire(true);
+
+        try {
+            return $limiter->consume()
+                ->isAccepted();
+        } finally {
+            $lock?->release();
+        }
     }
 
     private static function isFromUntrustedProxy(Request $request): bool

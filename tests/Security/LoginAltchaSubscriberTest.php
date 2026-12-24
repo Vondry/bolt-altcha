@@ -6,8 +6,6 @@ namespace Tomvondracek\Altcha\Tests\Security;
 
 use Bolt\Security\LoginFormAuthenticator;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\AbstractLogger;
-use Stringable;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
@@ -131,28 +129,6 @@ final class LoginAltchaSubscriberTest extends TestCase
     }
 
     /**
-     * A deploy that skipped `extensions:configure` has no widget on the login page: no editor
-     * could solve anything, so the check stands down and says so in the log.
-     */
-    public function testUnpublishedWidgetLetsTheLoginThroughAndIsLogged(): void
-    {
-        $services = $this->services(self::LOGIN_ON);
-        $logger = new class() extends AbstractLogger {
-            /** @var list<string> */
-            public array $levels = [];
-
-            public function log($level, string|Stringable $message, array $context = []): void
-            {
-                $this->levels[] = is_string($level) ? $level : '';
-            }
-        };
-
-        $this->subscriber($services, $this->loginRequest([]), false, $logger)->onCheckPassport($this->event());
-
-        self::assertSame(['critical'], $logger->levels);
-    }
-
-    /**
      * @param array<string, mixed> $post
      */
     private function loginRequest(array $post): Request
@@ -168,16 +144,14 @@ final class LoginAltchaSubscriberTest extends TestCase
         return $request;
     }
 
-    private function subscriber(AltchaServices $services, ?Request $request, bool $published = true, ?AbstractLogger $logger = null): LoginAltchaSubscriber
+    private function subscriber(AltchaServices $services, ?Request $request): LoginAltchaSubscriber
     {
         $requestStack = new RequestStack();
         if ($request instanceof Request) {
             $requestStack->push($request);
         }
 
-        return $logger === null
-            ? new LoginAltchaSubscriber($services->protection, $services->verifier, $requestStack, $this->assets($published))
-            : new LoginAltchaSubscriber($services->protection, $services->verifier, $requestStack, $this->assets($published), $logger);
+        return new LoginAltchaSubscriber($services->protection, $services->verifier, $requestStack);
     }
 
     private function event(?AuthenticatorInterface $authenticator = null): CheckPassportEvent

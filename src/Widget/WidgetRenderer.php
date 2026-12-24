@@ -34,7 +34,7 @@ final readonly class WidgetRenderer
      * Cache buster of the files in assets/altcha/: the widget version, plus a counter for changes
      * of bolt-altcha.js. Bump it whenever assets/ changes.
      */
-    public const ASSETS_VERSION = '3.8.0-1';
+    public const ASSETS_VERSION = '3.8.0-2';
 
     public const ASSETS_PATH = '/assets/altcha';
 
@@ -108,13 +108,12 @@ final readonly class WidgetRenderer
             'language' => $language,
         ] + $merged;
 
-        return $this->scripts() . $this->texts($language) . '<altcha-widget' . self::attributes($merged) . '></altcha-widget>';
+        return $this->scripts() . $this->texts($language) . '<altcha-widget' . self::attributes($merged) . '></altcha-widget>' . $this->noScript($language);
     }
 
     /**
      * The widget for Bolt's login form, or nothing while the login is not checked: `bolt.login`
-     * off, the protection off (Protection), or the widget not published (the same conditions as
-     * LoginAltchaSubscriber).
+     * off, or the protection off (Protection), as in LoginAltchaSubscriber.
      *
      * Logs a warning when the page is not a secure context: the widget solves with WebCrypto,
      * which browsers only offer on HTTPS pages and on localhost, so over plain HTTP nobody can log
@@ -123,7 +122,7 @@ final readonly class WidgetRenderer
     public function renderLogin(): string
     {
         $config = $this->protection->activeConfig();
-        if ($config === null || $config->loginProfile === null || ! $this->assets->isPublished()) {
+        if ($config === null || $config->loginProfile === null) {
             return '';
         }
 
@@ -154,12 +153,16 @@ final readonly class WidgetRenderer
 
         $base = ($request?->getBasePath() ?? '') . self::ASSETS_PATH . '/';
         $query = '?' . http_build_query([
-            'v' => self::ASSETS_VERSION,
+            // What is there, not what should be there: after an update without `extensions:configure`,
+            // a CDN would otherwise keep the old files under the new address.
+            'v' => $this->assets->publishedVersion() ?? self::ASSETS_VERSION,
         ]);
 
         return sprintf(
-            '<link rel="stylesheet" href="%s"><script type="module" src="%s"></script>',
+            '<link rel="stylesheet" href="%s"><link rel="modulepreload" href="%s"><script type="module" src="%s"></script>',
             self::escape($base . 'altcha.css' . $query),
+            // The loader imports it; the browser would only find out after it has run.
+            self::escape($base . 'altcha.js' . $query),
             self::escape($base . 'bolt-altcha.js' . $query)
         );
     }
@@ -197,6 +200,14 @@ final readonly class WidgetRenderer
                 JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
             )
         );
+    }
+
+    /**
+     * The form can't be sent without JavaScript, and the visitor should know before filling it in.
+     */
+    private function noScript(string $language): string
+    {
+        return sprintf('<noscript><p class="altcha-noscript">%s</p></noscript>', self::escape($this->texts->message(WidgetTexts::NO_SCRIPT, self::locale($language))));
     }
 
     /**

@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Tomvondracek\Altcha\Security;
 
 use Bolt\Security\LoginFormAuthenticator;
-use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Debug\TraceableAuthenticator;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
-use Tomvondracek\Altcha\Assets\AssetsStatus;
 use Tomvondracek\Altcha\Config\Protection;
 use Tomvondracek\Altcha\Verification\Verifier;
 
@@ -54,8 +51,6 @@ final readonly class LoginAltchaSubscriber implements EventSubscriberInterface
         private Protection $protection,
         private Verifier $verifier,
         private RequestStack $requestStack,
-        private AssetsStatus $assets,
-        private LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -75,12 +70,6 @@ final readonly class LoginAltchaSubscriber implements EventSubscriberInterface
 
         $config = $this->protection->activeConfig();
         if ($config === null || $config->loginProfile === null) {
-            return;
-        }
-
-        if (! $this->assets->isPublished()) {
-            $this->logger->critical('ALTCHA does not check the login: the widget is not published in public/assets/altcha. Run `bin/console extensions:configure`.');
-
             return;
         }
 

@@ -70,6 +70,21 @@ final readonly class TestController
         return $this->handle($request, $this->formFactory->create(ChangePasswordFormType::class), ['plainPassword']);
     }
 
+    /**
+     * Two forms, of which the page shows the second.
+     */
+    public function twoForms(): Response
+    {
+        $this->formFactory->create(ChangePasswordFormType::class)
+            ->createView();
+
+        return new Response($this->twig->createTemplate(self::FORM_TEMPLATE)->render([
+            'form' => $this->formFactory->create(ResetPasswordRequestFormType::class)
+                ->createView(),
+            'fields' => ['email'],
+        ]));
+    }
+
     public function newsletter(): Response
     {
         return new Response('subscribed');
