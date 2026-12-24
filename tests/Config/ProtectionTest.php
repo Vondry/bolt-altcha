@@ -34,7 +34,7 @@ final class ProtectionTest extends TestCase
 
     public function testActiveWithAValidConfigAndAStrongKey(): void
     {
-        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $this->assets());
+        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), new NullLogger(), $this->assets());
 
         self::assertNotNull($protection->activeConfig());
     }
@@ -43,7 +43,7 @@ final class ProtectionTest extends TestCase
     {
         $protection = new Protection($this->configLoader([
             'enabled' => false,
-        ]), new HmacKeyProvider(self::STRONG), $this->assets());
+        ]), new HmacKeyProvider(self::STRONG), new NullLogger(), $this->assets());
 
         self::assertNull($protection->activeConfig());
     }
@@ -52,7 +52,7 @@ final class ProtectionTest extends TestCase
     {
         $logger = $this->logger();
         $loader = $this->brokenLoader("challenge:\n  cost: lots\n", $logger);
-        $protection = new Protection($loader, new HmacKeyProvider(self::STRONG), $this->assets(), $logger);
+        $protection = new Protection($loader, new HmacKeyProvider(self::STRONG), $logger, $this->assets());
 
         self::assertNull($protection->activeConfig());
         self::assertNull($protection->activeConfig());
@@ -76,7 +76,7 @@ final class ProtectionTest extends TestCase
     public function testWeakKeySwitchesItOffAndIsLoggedOnce(): void
     {
         $logger = $this->logger();
-        $protection = new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $this->assets(), $logger);
+        $protection = new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $logger, $this->assets());
 
         self::assertNull($protection->activeConfig());
         self::assertNull($protection->activeConfig());
@@ -95,7 +95,7 @@ final class ProtectionTest extends TestCase
     public function testUnpublishedWidgetSwitchesItOffAndIsLoggedOnce(): void
     {
         $logger = $this->logger();
-        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $this->assets(false), $logger);
+        $protection = new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $logger, $this->assets(false));
 
         self::assertNull($protection->activeConfig());
         self::assertNull($protection->activeConfig());
@@ -103,7 +103,7 @@ final class ProtectionTest extends TestCase
         self::assertSame('critical', $logger->records[0][0]);
         self::assertStringContainsString('extensions:configure', $logger->records[0][1]);
 
-        self::assertNotNull((new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $this->assets(), $logger))->activeConfig());
+        self::assertNotNull((new Protection($this->configLoader(), new HmacKeyProvider(self::STRONG), $logger, $this->assets()))->activeConfig());
     }
 
     /**
@@ -119,7 +119,7 @@ final class ProtectionTest extends TestCase
 
         // One new instance per request, as in PHP-FPM.
         for ($i = 0; $i < 5; ++$i) {
-            (new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $this->assets(), $logger, $throttle))->activeConfig();
+            (new Protection($this->configLoader(), new HmacKeyProvider('!ChangeMe!'), $logger, $this->assets(), $throttle))->activeConfig();
             (new AltchaConfigLoader($this->boltConfig($broken), $logger, $throttle))->tryLoad();
         }
 

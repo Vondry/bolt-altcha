@@ -8,8 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Upgrading
 
-- Run `bin/console extensions:configure` and clear the cache, as after every update. If `cache:clear`
-  fails because the old container has the old constructors, delete `var/cache/prod` and run it again.
+- Run `bin/console extensions:configure` and clear the cache, as after every update.
 - `cache:clear` now fails when a name under `routes` is not a route of the site, or when the config
   file is empty or can't be read. Until now, the forms in question were unprotected without a word.
 - A config file without a `widget` map gets the hidden widget that the README describes, instead of a

@@ -103,7 +103,7 @@ trait AltchaTestTrait
         $factory = new ChallengeFactory($keys, $clock);
         $replayStore = new ReplayStore(new ArrayAdapter(), $clock);
 
-        return new AltchaServices($loader, $keys, $factory, $replayStore, new Verifier($loader, $factory, $replayStore), $clock, new Protection($loader, $keys, $this->assets($published)));
+        return new AltchaServices($loader, $keys, $factory, $replayStore, new Verifier($loader, $factory, $replayStore), $clock, new Protection($loader, $keys, new NullLogger(), $this->assets($published)));
     }
 
     /**
