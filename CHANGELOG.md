@@ -6,21 +6,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
 ### Upgrading
 
 - Run `bin/console extensions:configure` and clear the cache, as after every update.
 - The widget now needs Chrome or Edge 107+, Firefox 104+ or Safari 15.4+.
-- If your project rewords the widget's texts in its own `translations/bolt_altcha.<locale>.yaml`, check the message ids:
-  five English texts changed, e.g. `Reload` is now `Get a new code`.
+- If your project rewords the widget's texts in its own `translations/bolt_altcha.<locale>.yaml`,
+  check the message ids: five English texts changed, e.g. `Reload` is now `Get a new code`.
 
 ### Changed
 
-- The ALTCHA widget is updated from 3.8.0 to 3.9.2, with its new and clearer texts in all 19 languages.
+- **ALTCHA widget 3.9.2** (was 3.8.0), with its new and clearer texts in all 19 languages.
   `WidgetRenderer::ASSETS_VERSION` is `3.9.2-1`.
+- The layout of the widget follows the text direction of the page, also from right to left.
 
-### Fixed
+### Development
 
-- In Safari on iOS, the check no longer fails after the tab was in the background (fixed in the widget).
+- Tested on PHP 8.6 too.
+- Development dependencies updated: PHPStan 2.4.1 and ECS 13.3.28.
 
 ## [1.1.0] - 2026-12-24
 
@@ -336,7 +340,8 @@ configuration and its runtime requirements are unchanged.
   widget's texts are translated by Symfony and handed to the widget, so a project can reword
   them in its own translations/bolt_altcha.<locale>.yaml.
 
-[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Vondry/bolt-altcha/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Vondry/bolt-altcha/compare/v1.0.10...v1.1.0
 [1.0.10]: https://github.com/Vondry/bolt-altcha/compare/v1.0.9...v1.0.10
 [1.0.9]: https://github.com/Vondry/bolt-altcha/compare/v1.0.8...v1.0.9
