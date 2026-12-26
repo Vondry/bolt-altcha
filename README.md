@@ -28,8 +28,8 @@ pictures to click, no third-party request, no cookie. By default nothing is show
 ## Requirements
 
 - Bolt CMS `^6.0`, PHP `>=8.2`
-- Visitors' browsers with Web Crypto (every current browser). Without JavaScript a protected form can't be sent;
-  the page says so.
+- Visitors' browsers: Chrome and Edge 107+, Firefox 104+, Safari 15.4+. Without JavaScript a protected form can't be
+  sent; the page says so.
 - **HTTPS.** Browsers offer Web Crypto only on secure pages (HTTPS, or `localhost`): served over plain HTTP, the widget
   can't solve its challenge and a protected form (the login too) can't be sent. A login page served over HTTP is
   logged as a warning. Behind a proxy that terminates TLS, configure Symfony's trusted proxies.
