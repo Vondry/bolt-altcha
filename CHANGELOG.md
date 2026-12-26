@@ -6,6 +6,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Upgrading
+
+- Run `bin/console extensions:configure` and clear the cache, as after every update.
+- The widget now needs Chrome or Edge 107+, Firefox 104+ or Safari 15.4+.
+- If your project rewords the widget's texts in its own `translations/bolt_altcha.<locale>.yaml`, check the message ids:
+  five English texts changed, e.g. `Reload` is now `Get a new code`.
+
+### Changed
+
+- The ALTCHA widget is updated from 3.8.0 to 3.9.2, with its new and clearer texts in all 19 languages.
+  `WidgetRenderer::ASSETS_VERSION` is `3.9.2-1`.
+
+### Fixed
+
+- In Safari on iOS, the check no longer fails after the tab was in the background (fixed in the widget).
+
 ## [1.1.0] - 2026-12-24
 
 ### Upgrading
