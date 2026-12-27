@@ -7,6 +7,7 @@ namespace Tomvondracek\Altcha\Tests\E2E;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Tomvondracek\Altcha\Assets\AssetsStatus;
+use Tomvondracek\Altcha\Config\AltchaConfigLoader;
 use Tomvondracek\Altcha\Tests\E2E\App\TestUserRepository;
 
 /**
@@ -87,6 +88,28 @@ final class DurabilityE2ETest extends E2ETestCase
 
         self::assertSame(Response::HTTP_NOT_FOUND, $this->request('GET', '/altcha/challenge/default')->getStatusCode());
         self::assertCount(1, $this->logger()->messages('critical'), 'logged once, not per request');
+    }
+
+    /**
+     * The local file switches the login check on, but its content is unusable: the site goes on
+     * without the check, as with every mistake in the config, and the owner is told.
+     */
+    public function testAnUnusableLocalConfigIsLogged(): void
+    {
+        $this->bootSite([], prepare: static function (string $projectDir): void {
+            (new Filesystem())->dumpFile($projectDir . '/config/extensions/' . AltchaConfigLoader::CONFIG_BASENAME . '_local.yaml', "bolt.login=true\n");
+        });
+
+        $response = $this->request('POST', '/bolt/login', [
+            'login' => [
+                'username' => TestUserRepository::USERNAME,
+                'password' => TestUserRepository::PASSWORD,
+                '_token' => self::inputValue((string) $this->request('GET', '/bolt/login')->getContent(), 'login[_token]'),
+            ],
+        ]);
+
+        self::assertStringNotContainsString('/bolt/login', (string) $response->headers->get('Location'));
+        self::assertCount(1, $this->logger()->messages('critical'));
     }
 
     public function testTheKillSwitchWorksWhenTheReplayStoreCannotBeCreated(): void
