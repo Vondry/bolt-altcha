@@ -41,7 +41,7 @@ final class WidgetRendererTest extends TestCase
         ])->render('newsletter');
 
         self::assertStringContainsString(
-            '<altcha-widget challenge="/altcha/challenge/newsletter" name="altcha" language="en" auto="onsubmit" display="floating" configuration="{&quot;hideLogo&quot;:true}" type="switch"></altcha-widget>',
+            '<altcha-widget challenge="/altcha/challenge/newsletter" name="altcha" language="en" auto="onsubmit" display="floating" configuration="{&quot;hideLogo&quot;:true,&quot;humanInteractionSignature&quot;:false}" type="switch"></altcha-widget>',
             $html
         );
     }
@@ -70,7 +70,7 @@ final class WidgetRendererTest extends TestCase
         ], 'contact[altcha]');
 
         self::assertStringContainsString(
-            '<altcha-widget challenge="/altcha/challenge/default" name="contact[altcha]" language="de" auto="onload" configuration="{&quot;hideLogo&quot;:true,&quot;minDuration&quot;:1000}" workers="2" debug></altcha-widget>',
+            '<altcha-widget challenge="/altcha/challenge/default" name="contact[altcha]" language="de" auto="onload" configuration="{&quot;hideLogo&quot;:true,&quot;minDuration&quot;:1000,&quot;humanInteractionSignature&quot;:false}" workers="2" debug></altcha-widget>',
             $html
         );
     }
@@ -436,5 +436,71 @@ final class WidgetRendererTest extends TestCase
         self::assertStringContainsString('<p class="altcha-noscript">Tento formulář nelze odeslat bez JavaScriptu.</p>', $this->renderer()->render('default', [
             'language' => 'cs',
         ]));
+    }
+
+    /**
+     * The widget would record how the visitor moves the mouse and types, for a server that asks for
+     * it. This one never does. Whether the option works in the widget: tests/browser/widget.test.mjs.
+     */
+    public function testTheWidgetDoesNotRecordTheVisitor(): void
+    {
+        $off = [
+            'humanInteractionSignature' => false,
+        ];
+
+        self::assertSame([
+            'hideLogo' => true,
+            'hideFooter' => true,
+        ] + $off, self::configuration($this->renderer()->render('default')), 'the default widget');
+        self::assertSame($off, self::configuration($this->renderer([
+            'widget' => [
+                'display' => 'standard',
+            ],
+        ])->render('default')), 'a widget map of the site');
+        foreach ([null, false, []] as $none) {
+            self::assertSame($off, self::configuration($this->renderer([
+                'widget' => [
+                    'configuration' => [],
+                ],
+            ])->render('default', [
+                'configuration' => $none,
+            ])), 'no configuration');
+        }
+    }
+
+    public function testASiteCanHaveTheVisitorRecorded(): void
+    {
+        $on = [
+            'humanInteractionSignature' => true,
+        ];
+
+        self::assertSame($on, self::configuration($this->renderer([
+            'widget' => [
+                'configuration' => $on,
+            ],
+        ])->render('default')), 'in the config');
+        self::assertSame($on, self::configuration($this->renderer([
+            'widget' => [],
+        ])->render('default', [
+            'configuration' => $on,
+        ])), 'in the template');
+        self::assertSame($on, self::configuration($this->renderer()->render('default', [
+            'configuration' => '{"humanInteractionSignature":true}',
+        ])), 'as JSON, used as it is written');
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function configuration(string $html): array
+    {
+        if (preg_match('/<altcha-widget [^>]*configuration="([^"]*)"/', $html, $match) !== 1) {
+            return [];
+        }
+
+        $configuration = json_decode(html_entity_decode($match[1], ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($configuration);
+
+        return $configuration;
     }
 }
