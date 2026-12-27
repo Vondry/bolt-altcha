@@ -186,7 +186,8 @@ reaches Bolt. Post it to a route of your own, check it there and forward it.
 `config/extensions/tomvondracek-altcha.yaml` (a `tomvondracek-altcha_local.yaml` next to it overrides single keys,
 e.g. `enabled: false` on a development machine). Every key is optional; the copied file documents them all. Your file
 replaces the shipped one: profiles that you leave out, like `login`, don't exist. Without a `widget` map the hidden
-widget below is used; a map of your own is used as you write it.
+widget below is used; a map of your own is used as you write it. A local file may be empty, but one that can't be read
+or is not a map is a mistake like any other in the config (see [Durability](#durability)).
 
 ```yaml
 enabled: true                 # false: no widget, every check passes
@@ -224,7 +225,7 @@ on_route_failure: redirect_back
 Widget attributes are those of the [ALTCHA widget](https://github.com/altcha-org/altcha#configuration): `auto`,
 `display`, `type`, `theme`, `workers`, `form`, `language` and the JSON `configuration`. A `null` value removes an
 attribute set on a broader level. `challenge` and `name` are set by the extension; `language` follows the page's
-locale.
+locale. The option `humanInteractionSignature` is off unless you set it in `configuration` (see [Privacy](#privacy)).
 
 ## Translations
 
@@ -335,16 +336,20 @@ To switch everything off in an emergency, put `enabled: false` into
 harder until it slows down. Clients that share an address (an office NAT, one IPv6 network, a proxy Symfony doesn't
 trust) share the limit, so refusing would let any one of them lock the others out of the login; this way bots pay more
 and people still get in. Behind a reverse proxy, set Symfony's trusted proxies, or all visitors share the proxy's
-address and limit (logged as a warning when it happens); trust only your proxies, or clients can claim any address in
-`X-Forwarded-For`. A rate limiter store that fails is logged and the challenge is handed out at its normal difficulty.
+address and limit (logged as a warning when it happens, with the address of the proxy, or only its network when the
+address is public); trust only your proxies, or clients can claim any address in `X-Forwarded-For`. A rate limiter
+store that fails is logged and the challenge is handed out at its normal difficulty.
 
 ## Privacy
 
 The widget, its workers and the challenge endpoint (`/altcha/challenge/{profile}`) are on your site. ALTCHA sets no
 cookie and stores nothing in the browser. The extension stores a hash of each used challenge until it expires. To limit
 abuse, it counts challenges per client for a minute in `var/cache`, under a keyed hash of the IP address, which it
-doesn't store itself; such a file can stay there for some time after it has expired. Nothing for the cookie banner; the
-privacy policy may mention a self-hosted anti-spam check that processes the IP address for a short time.
+doesn't store itself; such a file can stay there for some time after it has expired. The log doesn't get the address of a
+visitor either: the warning about a proxy that Symfony doesn't trust names only the network of a public address (`/24`,
+or `/48` for IPv6). The widget could keep a record of how a visitor moves the mouse, scrolls and types, for servers that
+ask for it; this extension doesn't, and switches it off. Nothing for the cookie banner; the privacy policy may mention a
+self-hosted anti-spam check that processes the IP address for a short time.
 
 ## Development
 

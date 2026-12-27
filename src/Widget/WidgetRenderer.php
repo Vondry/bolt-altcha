@@ -96,7 +96,7 @@ final readonly class WidgetRenderer
             $profile
         ));
 
-        $merged = AltchaConfig::mergeWidget($settings->widget, $attributes);
+        $merged = self::withoutRecording(AltchaConfig::mergeWidget($settings->widget, $attributes));
         // A `language` set in the profile or by the caller wins over the page's.
         $language = $merged['language'] ?? null;
         $language = is_string($language) && preg_match(self::LANGUAGE_PATTERN, $language) === 1 ? $language : $this->pageLanguage();
@@ -253,6 +253,33 @@ final readonly class WidgetRenderer
         }
 
         return $locale;
+    }
+
+    /**
+     * Switches the widget's `humanInteractionSignature` off, unless the site has set it. With it, the
+     * widget keeps a record of how the visitor moves the mouse, scrolls and types, for a server that
+     * asks for it with the challenge. ChallengeController never does. A `configuration` written as
+     * JSON by a template is used as it is.
+     *
+     * @param array<string, mixed> $attributes
+     *
+     * @return array<string, mixed>
+     */
+    private static function withoutRecording(array $attributes): array
+    {
+        $configuration = $attributes['configuration'] ?? [];
+        // `false` leaves an attribute out, like `null`.
+        if ($configuration === false) {
+            $configuration = [];
+        }
+
+        if (is_array($configuration)) {
+            $attributes['configuration'] = $configuration + [
+                'humanInteractionSignature' => false,
+            ];
+        }
+
+        return $attributes;
     }
 
     /**

@@ -42,8 +42,9 @@ challenge:
 
 # Attributes of <altcha-widget>, the defaults of every profile, passed to the widget verbatim (the
 # names of the ALTCHA documentation: https://github.com/altcha-org/altcha#configuration).
-# `configuration` takes the widget's JSON options in camelCase. `challenge` and `name` are set by
-# the extension; `language` follows the page's locale unless you set it.
+# `configuration` takes the widget's JSON options in camelCase; `humanInteractionSignature`, which
+# records how the visitor moves the mouse and types, is off unless you set it. `challenge` and
+# `name` are set by the extension; `language` follows the page's locale unless you set it.
 #   auto:    off | onfocus | onload | onsubmit — when the puzzle is solved
 #   display: standard | bar | floating | overlay | invisible
 #   type:    checkbox | switch | native

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tomvondracek\Altcha\Tests\Config;
 
 use Bolt\Configuration\Config;
+use Closure;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -146,6 +148,21 @@ final class ProtectionTest extends TestCase
         // Optional: `cache:clear` and `cache:warmup` run it, a web request that rebuilds the
         // container doesn't (it would fail that visitor's request).
         self::assertTrue($warmer->isOptional());
+
+        $this->expectException(InvalidConfigurationException::class);
+
+        $warmer->warmUp('/tmp');
+    }
+
+    /**
+     * @param Closure(string): void $write
+     */
+    #[DataProviderExternal(AltchaConfigLoaderTest::class, 'unusableFiles')]
+    public function testWarmerFailsTheDeployOnAFileThatCantBeUsed(Closure $write): void
+    {
+        $dir = $this->tempDir();
+        $write($dir);
+        $warmer = new ConfigValidationWarmer(new AltchaConfigLoader($this->boltConfig($dir)), new HmacKeyProvider(self::STRONG), self::createStub(RouterInterface::class));
 
         $this->expectException(InvalidConfigurationException::class);
 

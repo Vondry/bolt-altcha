@@ -59,10 +59,7 @@ final class AltchaConfigLoader implements ResetInterface
         }
 
         try {
-            $files = $this->files();
-            self::assertIsMap($files[0]);
-
-            return $this->config = AltchaConfig::fromArray(self::parseFiles($files));
+            return $this->config = AltchaConfig::fromArray(self::parseFiles($this->files()));
         } catch (InvalidConfigurationException $exception) {
             throw $this->error = $exception;
         } catch (ParseException $exception) {
@@ -115,27 +112,44 @@ final class AltchaConfigLoader implements ResetInterface
     }
 
     /**
-     * Later files override earlier ones key by key; lists are replaced, not appended.
+     * Later files override earlier ones key by key; lists are replaced, not appended. Only the first
+     * file must exist and have settings (an empty one, as a failed upload leaves it, would switch the
+     * protection off). One that is there but can't be used is an error: skipped, it could switch the
+     * protection off without a word.
      *
      * @internal
      *
      * @param list<string> $files
      *
      * @return array<array-key, mixed>
+     *
+     * @throws InvalidConfigurationException
      */
     public static function parseFiles(array $files): array
     {
         $config = [];
 
-        foreach ($files as $file) {
-            if (! is_readable($file)) {
+        foreach ($files as $index => $file) {
+            $isOptional = $index > 0;
+            // file_exists() follows a link: a broken one is there, but can't be read.
+            if ($isOptional && ! file_exists($file) && ! is_link($file)) {
                 continue;
             }
 
-            $parsed = Yaml::parseFile($file);
-            if (is_array($parsed)) {
-                $config = self::merge($config, $parsed);
+            if (! is_readable($file)) {
+                throw new InvalidConfigurationException(sprintf('ALTCHA configuration: %s can\'t be read by this user.', $file));
             }
+
+            $parsed = Yaml::parseFile($file);
+            if ($isOptional && $parsed === null) {
+                continue;
+            }
+
+            if (! is_array($parsed)) {
+                throw new InvalidConfigurationException(sprintf('ALTCHA configuration: %s is empty or not a map of settings. Delete it to use the defaults.', $file));
+            }
+
+            $config = self::merge($config, $parsed);
         }
 
         return $config;
@@ -151,22 +165,8 @@ final class AltchaConfigLoader implements ResetInterface
         $local = $directory . DIRECTORY_SEPARATOR . self::CONFIG_BASENAME . '_local.yaml';
 
         // Not is_readable(): the defaults protect nothing, so they must not stand in for a file
-        // that is there but can't be read.
-        return is_file($main) ? [$main, $local] : [self::defaultConfigFile(), $local];
-    }
-
-    /**
-     * An empty file, as a failed upload leaves it, would switch the protection off as well.
-     */
-    private static function assertIsMap(string $file): void
-    {
-        if (! is_readable($file)) {
-            throw new InvalidConfigurationException(sprintf('ALTCHA configuration: %s can\'t be read by this user.', $file));
-        }
-
-        if (! is_array(Yaml::parseFile($file))) {
-            throw new InvalidConfigurationException(sprintf('ALTCHA configuration: %s is empty or not a map of settings. Delete it to use the defaults.', $file));
-        }
+        // that is there but can't be read, or for a link whose target is missing.
+        return is_file($main) || is_link($main) ? [$main, $local] : [self::defaultConfigFile(), $local];
     }
 
     /**

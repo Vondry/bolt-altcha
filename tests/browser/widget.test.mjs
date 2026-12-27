@@ -147,6 +147,43 @@ describe('the hidden widget', () => {
         assert.equal(posts.length, 1);
     });
 
+    // The widget listens to these on the window to record how the visitor moves and types.
+    const recorders = ['keydown', 'keyup', 'pointermove', 'scroll', 'touchmove'];
+    const listeners = async () => {
+        await page.addInitScript(() => {
+            window.listeners = [];
+            const { addEventListener } = window;
+            window.addEventListener = function (type, ...rest) {
+                window.listeners.push(type);
+                return addEventListener.call(this, type, ...rest);
+            };
+        });
+        await openForm();
+        await page.waitForFunction(() => document.querySelector('altcha-widget')?.getState?.() === 'unverified');
+        // Set when the widget has mounted, like the recording.
+        await page.waitForFunction(() => window.$altcha.instances.size === 1);
+
+        return page.evaluate((types) => types.filter((type) => window.listeners.includes(type)), recorders);
+    };
+
+    it('does not record how the visitor moves and types', async () => {
+        assert.deepEqual(await listeners(), []);
+
+        await page.locator('button.btn').click();
+        await page.getByText('accepted').waitFor();
+        assert.ok(solution(posts[0]));
+    });
+
+    it('records it when the site asks for it', async () => {
+        await page.route('**/bolt/reset-password', async (route) => {
+            const response = await route.fetch();
+            const body = (await response.text()).replace(/ configuration="[^"]*"/, ' configuration="{&quot;humanInteractionSignature&quot;:true}"');
+            await route.fulfill({ response, body });
+        });
+
+        assert.deepEqual(await listeners(), recorders);
+    });
+
     it('can be sent again with fetch() after a reset, as the README says', async () => {
         await openForm();
         await page.waitForFunction(() => document.querySelector('altcha-widget')?.getState?.() === 'unverified');

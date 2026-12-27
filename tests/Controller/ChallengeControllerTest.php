@@ -9,6 +9,7 @@ use AltchaOrg\Altcha\Challenge;
 use AltchaOrg\Altcha\SolveChallengeOptions;
 use FilesystemIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\AbstractLogger;
@@ -324,5 +325,114 @@ final class ChallengeControllerTest extends TestCase
 
         self::assertCounterBetween(10, 12, $response);
         self::assertSame(['error'], $logger->levels);
+    }
+
+    /**
+     * The clean-up reads every file of the store while the visitor waits: with many clients it must
+     * not run again and again.
+     */
+    public function testTheStoreIsCleanedOnceAMinuteAtMost(): void
+    {
+        $pool = self::countingPool($this->tempDir());
+
+        // About 20 of them would clean up; that none does has a chance of 1 in 500 million.
+        $this->requestChallenges($pool, '192.0.2.1', 1000);
+
+        self::assertSame(1, $pool->cleanUps);
+    }
+
+    public function testExpiredClientsDisappearFromTheStore(): void
+    {
+        $dir = $this->tempDir();
+        $pool = self::countingPool($dir);
+        $this->requestChallenges($pool, '192.0.2.1', 1000);
+        self::assertNotSame([], self::filesOf($dir));
+
+        // Later: everything in the store has expired. (The first line of a file is its expiry.)
+        foreach (self::filesOf($dir) as $file) {
+            file_put_contents($file, preg_replace('/\A\d+/', (string) (time() - 1), (string) file_get_contents($file)));
+        }
+        $this->requestChallenges($pool, '192.0.2.2', 1000);
+
+        self::assertSame(2, $pool->cleanUps);
+        self::assertSame([], array_filter(self::filesOf($dir), static fn (string $file): bool => (int) file_get_contents($file) < time()));
+    }
+
+    /**
+     * The sender may be the site's proxy, whose address the owner needs, or a visitor behind a
+     * company proxy, whose address must not get into the log.
+     */
+    #[TestWith(['203.0.113.77', '203.0.113.0/24'])]
+    #[TestWith(['::ffff:203.0.113.77', '203.0.113.0/24'])]
+    #[TestWith(['2001:db8:1:2:3:4:5:6', '2001:db8:1::/48'])]
+    #[TestWith(['10.1.2.3', '10.1.2.3'])]
+    #[TestWith(['::ffff:10.1.2.3', '10.1.2.3'])]
+    #[TestWith(['fd00::12', 'fd00::12'])]
+    #[TestWith(['unix-socket', 'unix-socket'])]
+    public function testThePublicAddressOfAnUntrustedProxyIsNotLogged(string $sender, string $logged): void
+    {
+        $logger = new class() extends AbstractLogger {
+            /** @var list<array<array-key, mixed>> */
+            public array $contexts = [];
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->contexts[] = $context;
+            }
+        };
+        $services = $this->services([
+            'challenge_rate_limit' => 1,
+        ]);
+        $controller = new ChallengeController($services->protection, $services->factory, new ArrayAdapter(), $logger);
+
+        for ($i = 0; $i < 2; ++$i) {
+            $request = $this->request($sender);
+            $request->headers->set('X-Forwarded-For', '198.51.100.7');
+            $controller('default', $request);
+        }
+
+        self::assertSame([[
+            'address' => $logged,
+        ]], $logger->contexts);
+    }
+
+    private function requestChallenges(CacheItemPoolInterface $pool, string $ip, int $times): void
+    {
+        $services = $this->services();
+        $controller = new ChallengeController($services->protection, $services->factory, $pool);
+        for ($i = 0; $i < $times; ++$i) {
+            $controller('default', $this->request($ip));
+        }
+    }
+
+    /**
+     * @return FilesystemAdapter&object{cleanUps: int}
+     */
+    private static function countingPool(string $dir): FilesystemAdapter
+    {
+        return new class('', 0, $dir) extends FilesystemAdapter {
+            public int $cleanUps = 0;
+
+            public function prune(): bool
+            {
+                ++$this->cleanUps;
+
+                return parent::prune();
+            }
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function filesOf(string $dir): array
+    {
+        $files = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+            $files[] = $file->getPathname();
+        }
+
+        return $files;
     }
 }
