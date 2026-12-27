@@ -6,6 +6,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Upgrading
+
+- `cache:clear` now also fails when `tomvondracek-altcha_local.yaml` can't be read or is not a map of
+  settings, and when one of the two config files is a link to a file that doesn't exist. Until now
+  such a file was skipped without a word. An empty local file is still fine.
+
+### Security
+
+- A login check that is switched on in an unusable local config file no longer stays off silently: it
+  is logged as critical, like every other mistake in the config.
+- The widget no longer records how a visitor moves the mouse, scrolls and types. Nothing used the
+  record, and it never left the browser. To have it, set `humanInteractionSignature: true` in the
+  widget's `configuration`.
+- The warning about a proxy that Symfony doesn't trust contains only the network of a public address
+  (`/24`, or `/48` for IPv6), because the address may be a visitor's. Private addresses are still
+  logged in full.
+
+### Performance
+
+- The rate limiter's store is cleaned once a minute at most. Under a flood of requests from many
+  addresses, the clean-up made challenges many times slower.
+- The config file is no longer parsed twice each time it is loaded, which happens on every page.
+
 ## [1.2.0] - 2026-12-26
 
 ### Upgrading
