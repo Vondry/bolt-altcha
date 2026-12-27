@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
 ### Upgrading
 
 - `cache:clear` now also fails when `tomvondracek-altcha_local.yaml` can't be read or is not a map of
@@ -363,7 +365,8 @@ configuration and its runtime requirements are unchanged.
   widget's texts are translated by Symfony and handed to the widget, so a project can reword
   them in its own translations/bolt_altcha.<locale>.yaml.
 
-[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Vondry/bolt-altcha/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Vondry/bolt-altcha/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Vondry/bolt-altcha/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Vondry/bolt-altcha/compare/v1.0.10...v1.1.0
 [1.0.10]: https://github.com/Vondry/bolt-altcha/compare/v1.0.9...v1.0.10
