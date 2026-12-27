@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,7 +42,8 @@ use Tomvondracek\Altcha\Log\LogThrottle;
  * the same either way and no more than a page view.
  *
  * Over the limit, a request that came through a proxy Symfony doesn't trust is logged as a
- * warning: that is the misconfiguration that makes every visitor share one limit.
+ * warning: that is the misconfiguration that makes every visitor share one limit. Without a proxy,
+ * the sender is a visitor who sends such a header, so a public address is shortened (loggable()).
  *
  * A rate limiter store that fails is logged as an error and the challenge is handed out at the
  * profile's difficulty.
@@ -59,10 +61,14 @@ final readonly class ChallengeController
     public const HARDER = 4;
 
     /**
-     * Expired rate limiter entries are removed on about one counted challenge in this many.
+     * Expired rate limiter entries are removed on about one counted challenge in this many, but not
+     * again within PRUNE_PAUSE seconds: it reads every file of the store while the visitor waits, and
+     * more traffic means more files and more visitors to wait.
      */
     private const PRUNE_EVERY = 50;
 
+    private const PRUNE_PAUSE = 60;
+    private const PRUNED_KEY = 'bolt_altcha.rate_limit.pruned';
     private const LOCK_PREFIX = 'bolt_altcha.rate_limit.lock.';
 
     /**
@@ -152,7 +158,7 @@ final readonly class ChallengeController
 
         if (! $accepted && self::isFromUntrustedProxy($request) && ($this->logThrottle?->allow('challenge.untrusted_proxy') ?? true)) {
             $this->logger->warning('ALTCHA: challenge requests from {address} carry X-Forwarded-For or Forwarded, but Symfony does not trust that address as a proxy. If it is your reverse proxy, every visitor shares its rate limit and gets harder challenges while any one of them is busy: configure Symfony\'s trusted proxies (framework.trusted_proxies).', [
-                'address' => $request->server->get('REMOTE_ADDR'),
+                'address' => self::loggable($request->server->getString('REMOTE_ADDR')),
             ]);
         }
 
@@ -195,6 +201,33 @@ final readonly class ChallengeController
     }
 
     /**
+     * The sender's address as it may be logged. One of a private network is a proxy next to the site,
+     * never a visitor from the internet. Of a public one only the network is kept (/24, for IPv6
+     * /48), which is still enough to recognize the site's own proxy or CDN.
+     */
+    private static function loggable(string $address): string
+    {
+        $packed = @inet_pton($address);
+        if ($packed === false) {
+            return $address;
+        }
+
+        if (str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+            $packed = mb_substr($packed, 12, null, '8bit');
+        }
+
+        $address = (string) inet_ntop($packed);
+        if (IpUtils::checkIp($address, IpUtils::PRIVATE_RANGES)) {
+            return $address;
+        }
+
+        $length = mb_strlen($packed, '8bit');
+        $kept = $length === 4 ? 3 : 6;
+
+        return inet_ntop(mb_substr($packed, 0, $kept, '8bit') . str_repeat("\0", $length - $kept)) . '/' . 8 * $kept;
+    }
+
+    /**
      * Each client leaves an entry in the store; a filesystem pool keeps expired ones otherwise.
      */
     private function pruneNowAndThen(): void
@@ -204,6 +237,13 @@ final readonly class ChallengeController
         }
 
         try {
+            $pruned = $this->rateLimitCache->getItem(self::PRUNED_KEY);
+            if ($pruned->isHit()) {
+                return;
+            }
+
+            // Before the work, so that no other request starts it as well.
+            $this->rateLimitCache->save($pruned->set(true)->expiresAfter(self::PRUNE_PAUSE));
             $this->rateLimitCache->prune();
         } catch (Throwable $exception) {
             $this->logger->warning('ALTCHA could not prune the rate limiter store: {message}', [
